@@ -222,8 +222,11 @@ Measured, not promised:
 - Fixed per-turn overhead, measured by the harness's own meter (prompt + tool
   schemas): **1924 tokens with 23 declared tools**, **1651 with the 18 a coding
   run actually reaches for**, and **1559 after the tool descriptions were
-  trimmed too** (schemas 1560 → 1253 → 1161). The rest stay executable but
-  undeclared. That is ~19% less input on every single turn, for the whole run.
+  trimmed**. The default is now **13 tools: 1297 tokens per turn** (schemas
+  1560 → 1253 → 902), because real runs never used the five that were dropped:
+  memory_plan, memory_note, skill_load, repo_map, test_plan. They stay
+  executable through the router, just not advertised. That is ~33% less input on
+  every single turn, for the whole run.
 
 There is no 1000x here, and a code change cannot produce one: a run is bounded
 by provider latency and model output, not by this harness. The honest lever is
@@ -235,7 +238,9 @@ both are measured above.
 `core/repo-map.ts` extracts exports, imports, and top-level symbols with line
 numbers; `adapters/fs/repo-map.ts` walks the workspace. It is exposed as the
 `repo_map` tool rather than placed in the prompt: the map changes whenever code
-changes, so a prefix block would invalidate the cache on every edit. Query it by
+changes, so a prefix block would invalidate the cache on every edit. The tool is
+not in the 13-tool default declaration (it costs tokens whether or not it is
+used); it stays executable by name. Query it by
 symbol name or path fragment. On this repo it indexes 91 files and resolves
 reverse imports.
 

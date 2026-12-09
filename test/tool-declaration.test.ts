@@ -10,7 +10,7 @@ import { RUNTIME_TOOL_NAMES } from "../src/runtime/tool-router.js";
  * declared to the model, and every declared tool must be executable.
  */
 // A small default set keeps the per-turn overhead low; rarely used tools stay
-// executable through the router and are named in the system prompt.
+// executable through the router but are not advertised.
 test("every declared tool is executable by the router or a handler", () => {
   const declared = new Set(MODEL_TOOLS.map((tool) => tool.name));
   const handlerTools = new Set(RUNTIME_TOOL_NAMES as readonly string[]);
@@ -36,7 +36,7 @@ test("every declared tool has a description and an object schema", () => {
 
 test("the core loop tools are all present", () => {
   const declared = new Set(MODEL_TOOLS.map((tool) => tool.name));
-  for (const required of ["contract_set", "acceptance_run", "read", "write", "edit", "bash", "history_search", "history_recover", "repo_map", "test_plan"]) {
+  for (const required of ["contract_set", "acceptance_run", "read", "write", "edit", "bash", "history_search", "history_recover", "ls", "grep"]) {
     assert.ok(declared.has(required), `missing core tool: ${required}`);
   }
 });

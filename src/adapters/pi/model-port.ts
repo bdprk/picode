@@ -80,40 +80,6 @@ export const MODEL_TOOLS: Tool[] = [
     },
   },
   {
-    name: "memory_plan",
-    description: "Persist the plan to disk; survives restarts and compaction.",
-    parameters: { type: "object", properties: { plan: { type: "string" } }, required: ["plan"] },
-  },
-  {
-    name: "memory_note",
-    description: "Append a progress note to persistent memory.",
-    parameters: { type: "object", properties: { note: { type: "string" } }, required: ["note"] },
-  },
-
-
-  {
-    name: "skill_load",
-    description: "Load a skill body by name.",
-    parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
-  },
-  {
-    name: "repo_map",
-    description: "Query the repository symbol/import index by name or path fragment.",
-    parameters: {
-      type: "object",
-      properties: { query: { type: "string" }, refresh: { type: "boolean" } },
-    },
-  },
-  {
-    name: "test_plan",
-    description:
-      "List tests that can observe the changed files; the suite still gates completion.",
-    parameters: {
-      type: "object",
-      properties: { files: { type: "array", items: { type: "string" } } },
-    },
-  },
-  {
     name: "read",
     description: "Read a workspace file, optionally a 1-based line range.",
     parameters: {
