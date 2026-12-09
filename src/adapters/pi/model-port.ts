@@ -228,7 +228,9 @@ Rules:
 5. When the summary says detail was compacted away, use history_search and history_recover instead of guessing.
 6. Reply with a final response only when the acceptance checks pass.
 7. The bash tool runs a POSIX shell (Git Bash on Windows), so ls, pwd, and $VAR work; prefer the dedicated read/grep/ls tools over shell exploration.
-8. The final reply is a short human summary of what changed and which checks passed. Never repeat tool-call syntax in the reply.`;
+8. The final reply is a short human summary of what changed and which checks passed. Never repeat tool-call syntax in the reply.
+9. Before creating a file, list the directory and prefer the existing file with the same stem. Never create a parallel variant (for example math.js next to math.cjs).
+10. When renaming an export, use grep to find every call site and update all of them before running acceptance.`;
 
 export interface PiAdapterOptions {
   model: Model<string>;
