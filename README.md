@@ -369,6 +369,9 @@ count.
   scanning, not by parsing.
 - The real-provider baseline is six tasks on one fast model, one run each.
   Numbers move between runs, so it is a regression yardstick, not a benchmark.
+- A complete real-provider transcript that commits a compaction and carries
+  reviewer verdicts has not been captured yet; forced small windows make the
+  fast model flail. The six attempts and the gap are in docs/live-run.md.
 - Automatic rollback is conservative: it restores the last green checkpoint at
   most once per run, after repeated acceptance failures.
 
