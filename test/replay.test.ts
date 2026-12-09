@@ -210,3 +210,10 @@ test("summaries record and replay keyed by shard and events, ignoring seq and ts
     /replay_miss/,
   );
 });
+
+test("duration lines and ISO timestamps normalize in the hash; content does not", async () => {
+  const { stableForHash } = await import("../src/core/replay-key.js");
+  assert.equal(stableForHash("duration_ms 69.0260139"), stableForHash("duration_ms 401.7"));
+  assert.equal(stableForHash("at 2026-12-09T10:00:00Z"), stableForHash("at 2026-12-10T11:22:33.123Z"));
+  assert.notEqual(stableForHash("multiply"), stableForHash("add"));
+});
