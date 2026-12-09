@@ -6,3 +6,5 @@ dist/
 Thumbs.db
 coverage/
 upload-list.json
+
+*.tgz
