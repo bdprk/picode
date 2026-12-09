@@ -239,6 +239,8 @@ export interface PiAdapterOptions {
    * the same session id keeps requests routed to the same cache shard.
    */
   sessionId?: string;
+  /** Per-request HTTP timeout; a hung provider must not stall an unattended run. */
+  requestTimeoutMs?: number;
   /** Transient-error retry policy; defaults to two retries with backoff. */
   retry?: RetryPolicy;
   /** Extra options forwarded verbatim to pi-ai. */
@@ -328,6 +330,7 @@ export class PiModelPort implements ModelPort {
             ...(this.options.apiKey ? { apiKey: this.options.apiKey } : {}),
             ...(this.options.maxOutputTokens ? { maxTokens: this.options.maxOutputTokens } : {}),
             ...(this.options.sessionId ? { sessionId: this.options.sessionId } : {}),
+            timeoutMs: this.options.requestTimeoutMs ?? 120_000,
             ...this.options.streamOptions,
           },
         ),
