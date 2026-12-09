@@ -308,7 +308,9 @@ count.
 - Tamper detection is textual; a determined agent could restructure a test
   file. Red-first is the stronger defence.
 - The repo map is regex-based, not tree-sitter; it misses dynamic imports and
-  languages beyond the supported declaration forms.
+  languages beyond the supported declaration forms. Symbol-aware editing shares
+  that limit: it locates the supported header forms and matches braces by
+  scanning, not by parsing.
 - The real-provider baseline is six tasks on one fast model, one run each.
   Numbers move between runs, so it is a regression yardstick, not a benchmark.
 - Automatic rollback is conservative: it restores the last green checkpoint at
