@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { AgentEvent } from "../src/core/events.js";
+import { sessionPrefixOf } from "../src/core/events.js";
 import { assembleContext, type CompactedPrefix } from "../src/core/compaction/view.js";
 import type { BudgetAllocation } from "../src/core/compaction/policy.js";
 import { TokenMeter } from "../src/core/token-meter.js";
@@ -134,4 +135,11 @@ test("raw turns from an earlier session are not replayed as current conversation
   const rendered = context.messages.map((message) => message.content).join("\n");
   assert.ok(rendered.includes("new task: fix multiply"), "current session turns are present");
   assert.ok(!rendered.includes("old answer: already fixed"), "an earlier session's prose is not replayed");
+});
+
+test("session prefixes group prompts of one process and separate another", () => {
+  assert.equal(sessionPrefixOf("session-abc-1"), "session-abc");
+  assert.equal(sessionPrefixOf("session-abc-12"), "session-abc");
+  assert.equal(sessionPrefixOf("session-abc"), "session-abc");
+  assert.notEqual(sessionPrefixOf("session-abc-1"), sessionPrefixOf("session-def-1"));
 });

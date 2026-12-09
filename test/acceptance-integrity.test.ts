@@ -313,3 +313,21 @@ test("an edit after a passing baseline is not 'already satisfied'", () => {
   });
   assert.equal(alreadySatisfiedAtBase(events), false);
 });
+
+test("a seal from an earlier run cannot claim 'already satisfied'", () => {
+  const sealed = sealContract({ requirement: "fix it", criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }] });
+  const events: AgentEvent[] = [
+    { runId: "session-old-1", seq: 1, ts: 1, type: "run_started", taskId: "old" },
+    { runId: "session-old-1", seq: 2, ts: 2, type: "user_message", text: "让 npm test 通过" },
+    { runId: "session-old-1", seq: 3, ts: 3, type: "contract_recorded", contract: sealed },
+    {
+      runId: "session-old-1",
+      seq: 4,
+      ts: 4,
+      type: "baseline_checked",
+      results: [{ id: "c1", check: "npm test", ok: true, output: "pass" }],
+    },
+    { runId: "session-new-1", seq: 5, ts: 5, type: "run_started", taskId: "new" },
+  ];
+  assert.equal(alreadySatisfiedAtBase(events), false, "the contract belongs to an earlier run");
+});
