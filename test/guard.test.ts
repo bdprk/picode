@@ -121,3 +121,13 @@ test("a source path listed in frozenPaths does not block the edit", () => {
     null,
   );
 });
+
+test("writing a note or a document does not require a test run", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "tool_started", toolCallId: "t1", name: "write", input: { path: "note.done" } },
+    { ...seq(2), type: "tool_completed", toolCallId: "t1", name: "write", status: "success", output: "ok", durationMs: 1 },
+    { ...seq(3), type: "tool_started", toolCallId: "t2", name: "write", input: { path: "docs/spec.md" } },
+    { ...seq(4), type: "tool_completed", toolCallId: "t2", name: "write", status: "success", output: "ok", durationMs: 1 },
+  ];
+  assert.equal(requireTestsAfterEdits(events), null);
+});

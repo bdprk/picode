@@ -5,6 +5,7 @@
  */
 
 import type { AgentEvent } from "./events.js";
+import { isCodePath } from "./guard.js";
 
 export interface TraceCheckResult {
   id: string;
@@ -42,24 +43,28 @@ export const DEFAULT_TRACE_CHECKS: readonly TraceCheck[] = [
   },
   {
     id: "tests-before-complete",
-    description: "a test command passed after the last edit",
+    description: "a test command passed after the last code edit",
     check(events) {
       let lastEdit = 0;
       const commands = new Map<string, string>();
+      const paths = new Map<string, string>();
       for (const event of events) {
         if (event.type === "tool_started") {
           const command = typeof event.input["command"] === "string" ? event.input["command"] : "";
           if (command) commands.set(event.toolCallId, command);
+          const path = typeof event.input["path"] === "string" ? event.input["path"] : "";
+          if (path) paths.set(event.toolCallId, path);
         }
         if (
           event.type === "tool_completed" &&
           event.status === "success" &&
           (event.name === "edit" || event.name === "write")
         ) {
-          lastEdit = Math.max(lastEdit, event.seq);
+          const path = paths.get(event.toolCallId) ?? "";
+          if (path === "" || isCodePath(path)) lastEdit = Math.max(lastEdit, event.seq);
         }
       }
-      if (lastEdit === 0) return result("tests-before-complete", true, "no edits");
+      if (lastEdit === 0) return result("tests-before-complete", true, "no code edits");
 
       let passed = 0;
       for (const event of events) {

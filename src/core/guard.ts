@@ -119,24 +119,45 @@ export const requireFrozenAcceptancePaths: PreToolGuard = (events, intent) => {
 const TEST_COMMAND = /\b(npm test|pnpm test|yarn test|vitest|jest|pytest|go test|cargo test|make test)\b/i;
 
 /**
+ * A test run is required after *code* changes, not after a note or a document
+ * was written: gating a .md write on the test suite is noise, not proof.
+ */
+const CODE_EXTENSIONS = new Set([
+  "ts", "tsx", "js", "jsx", "cjs", "mjs", "py", "go", "rs", "java", "rb", "php",
+  "c", "cc", "cpp", "h", "hpp", "cs", "kt", "kts", "swift", "scala", "sh",
+]);
+
+export function isCodePath(path: string): boolean {
+  const base = path.replace(/\\/g, "/").split("/").pop() ?? "";
+  if (base === "package.json") return true;
+  const dot = base.lastIndexOf(".");
+  return dot >= 0 && CODE_EXTENSIONS.has(base.slice(dot + 1).toLowerCase());
+}
+
+/**
  * Layer 2 gate: an agent that edited code must have run a real test command
  * successfully before it is allowed to declare the work complete.
  */
 export const requireTestsAfterEdits: Guard = (events) => {
   let lastEdit = 0;
   const commandByCall = new Map<string, string>();
+  const pathByCall = new Map<string, string>();
 
   for (const event of events) {
     if (event.type === "tool_started") {
       const command = typeof event.input["command"] === "string" ? event.input["command"] : "";
       if (command) commandByCall.set(event.toolCallId, command);
+      const path = typeof event.input["path"] === "string" ? event.input["path"] : "";
+      if (path) pathByCall.set(event.toolCallId, path);
     }
     if (
       event.type === "tool_completed" &&
       event.status === "success" &&
       (event.name === "edit" || event.name === "write")
     ) {
-      lastEdit = Math.max(lastEdit, event.seq);
+      const path = pathByCall.get(event.toolCallId) ?? "";
+      // Unknown path: stay conservative and require the tests.
+      if (path === "" || isCodePath(path)) lastEdit = Math.max(lastEdit, event.seq);
     }
   }
 
