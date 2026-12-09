@@ -28,6 +28,7 @@ Options:
   --context-window <n>   override the model window (testing compaction)
   --no-offload           keep large tool output inline (testing compaction)
   --quiet                only print the final handoff
+  -v, --version          print the version
   -h, --help             show this help
 
 Environment:
@@ -103,6 +104,10 @@ async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
     console.log(USAGE);
+    return;
+  }
+  if (argv.includes("--version") || argv.includes("-v")) {
+    console.log("picode 0.1.0");
     return;
   }
   const args = parseArgs(argv);
