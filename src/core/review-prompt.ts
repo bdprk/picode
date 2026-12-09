@@ -14,6 +14,7 @@
 
 import { latestContract, latestSealSeq } from "./acceptance.js";
 import type { SealedContract } from "./acceptance-integrity.js";
+import { alreadySatisfiedAtBase } from "./acceptance-integrity.js";
 import type { AgentEvent } from "./events.js";
 import { latestRunStartSeq } from "./events.js";
 
@@ -26,6 +27,8 @@ export interface ReviewMaterial {
   diff: string;
   /** Files the agent changed, from the log rather than from its prose. */
   changedFiles: string[];
+  /** True when a user-named check already passed on the untouched tree. */
+  alreadySatisfied: boolean;
 }
 
 const MAX_DIFF_CHARS = 24_000;
@@ -69,6 +72,7 @@ export function buildReviewMaterial(events: readonly AgentEvent[], diff: string)
     acceptance,
     diff: diff.length > MAX_DIFF_CHARS ? `${diff.slice(0, MAX_DIFF_CHARS)}\n[... diff truncated ...]` : diff,
     changedFiles: [...changed].sort(),
+    alreadySatisfied: alreadySatisfiedAtBase(events),
   };
 }
 
@@ -84,7 +88,9 @@ Refuse approval when any of these hold:
 - the diff changes behaviour the user explicitly said not to change
 - the diff adds a dependency, a network call, or a destructive operation not asked for
 
-An empty diff is acceptable only when the requirement was investigative (read, report, explain) rather than a code change. If the requirement asked for a change and the diff is empty, refuse.
+An empty diff is acceptable only when the requirement was investigative (read, report, explain) rather than a code change, or when the material states that the run base already satisfied the requirement: the tree was untouched by this run, and a check the user named already passes on it. In that case approve; do not demand a manufactured change.
+
+If the requirement asked for a change, the diff is empty, and the material does NOT state that the base already satisfied it, refuse.
 
 Do not ask for stylistic changes. Do not invent requirements the user did not state.
 
@@ -106,6 +112,13 @@ export function renderReviewPrompt(material: ReviewMaterial): string {
   if (material.acceptance.length === 0) lines.push("(never run)");
   for (const result of material.acceptance) {
     lines.push(`- ${result.ok ? "PASS" : "FAIL"} ${result.id}`);
+  }
+
+  if (material.alreadySatisfied) {
+    lines.push("", "## State at run start");
+    lines.push(
+      "already satisfied: a check named in the user's own words passed before any edit; this run did not need to change the tree.",
+    );
   }
 
   lines.push("", "## Changed files");

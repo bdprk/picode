@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  alreadySatisfiedAtBase,
   auditContract,
   detectTampering,
   hashContract,
@@ -264,4 +265,51 @@ test("handoff reports contract revisions with their reason", async () => {
   const handoff = h.session.handoff();
   assert.ok(handoff.includes("Contract revisions: 1"));
   assert.ok(handoff.includes("add a regression check"));
+});
+
+function satisfiedEvents(userText: string, check: string): AgentEvent[] {
+  const sealed = sealContract({ requirement: "fix it", criteria: [{ id: "c1", check, expect: "exit 0" }] });
+  return [
+    { runId: "r", seq: 1, ts: 1, type: "run_started", taskId: "t" },
+    { runId: "r", seq: 2, ts: 2, type: "user_message", text: userText },
+    contractEvent(3, sealed),
+    {
+      runId: "r",
+      seq: 4,
+      ts: 4,
+      type: "baseline_checked",
+      results: [{ id: "c1", check, ok: true, output: "pass" }],
+    },
+  ];
+}
+
+test("a user-named check that already passes on the untouched tree counts as satisfied", () => {
+  const events = satisfiedEvents("让 `npm test` 通过", "npm test");
+  assert.equal(alreadySatisfiedAtBase(events), true);
+  assert.equal(redFirstEvidence(events).ok, true);
+  assert.equal(requireAcceptancePass(events), null);
+});
+
+test("an invented check that passes does not count as satisfied", () => {
+  // The model chose a check the user never named; that proves nothing.
+  const events = satisfiedEvents("让测试通过", "cat src/ok.txt");
+  assert.equal(alreadySatisfiedAtBase(events), false);
+  assert.equal(redFirstEvidence(events).ok, false);
+  assert.equal(requireAcceptancePass(events)?.code, "acceptance_not_run");
+});
+
+test("an edit after a passing baseline is not 'already satisfied'", () => {
+  const events = satisfiedEvents("让 `npm test` 通过", "npm test");
+  events.push({
+    runId: "r",
+    seq: 5,
+    ts: 5,
+    type: "tool_completed",
+    toolCallId: "e1",
+    name: "edit",
+    status: "success",
+    output: "ok",
+    durationMs: 1,
+  });
+  assert.equal(alreadySatisfiedAtBase(events), false);
 });

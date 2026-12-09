@@ -186,3 +186,35 @@ test("diff against the run base still shows work after a checkpoint commit", asy
   assert.equal(result.clean, false);
   assert.ok(result.diff.includes("checkpointed change"));
 });
+
+test("an already-satisfied base is reported to the reviewer, not rubber-stamped", () => {
+  const sealed = {
+    requirement: "fix it",
+    criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }],
+    assumptions: [],
+    outOfScope: [],
+    seal: "s",
+    initialExpectation: "red" as const,
+    frozenPaths: [],
+  };
+  const satisfied: AgentEvent[] = [
+    { runId: "session-x-1", seq: 1, ts: 1, type: "run_started", taskId: "t" },
+    { runId: "session-x-1", seq: 2, ts: 2, type: "user_message", text: "让 npm test 通过" },
+    { runId: "session-x-1", seq: 3, ts: 3, type: "contract_recorded", contract: sealed },
+    {
+      runId: "session-x-1",
+      seq: 4,
+      ts: 4,
+      type: "baseline_checked",
+      results: [{ id: "c1", check: "npm test", ok: true, output: "pass" }],
+    },
+  ];
+  const material = buildReviewMaterial(satisfied, "");
+  assert.equal(material.alreadySatisfied, true);
+  assert.ok(renderReviewPrompt(material).includes("already satisfied"));
+
+  assert.ok(REVIEWER_SYSTEM_PROMPT.includes("already satisfied"));
+  // The exception must not become a blank cheque: outside that case, an empty
+  // diff for a change request is still a refusal.
+  assert.ok(REVIEWER_SYSTEM_PROMPT.includes("does NOT state that the base already satisfied it, refuse"));
+});

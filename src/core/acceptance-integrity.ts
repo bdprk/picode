@@ -133,14 +133,19 @@ export function redFirstEvidence(events: readonly AgentEvent[]): { ok: boolean; 
   const baseline = events.find((event) => event.type === "baseline_checked" && event.seq > bound);
   if (baseline?.type === "baseline_checked") {
     const anyFailed = baseline.results.some((result) => !result.ok);
-    return anyFailed
-      ? { ok: true, detail: "baseline failed before any edit, as expected" }
-      : {
-          ok: false,
-          detail:
-            "baseline passed before any edit; the checks may not test anything. " +
-            "Record a stricter contract (contract_set) whose checks fail on the untouched tree, then repair.",
-        };
+    if (anyFailed) return { ok: true, detail: "baseline failed before any edit, as expected" };
+    if (alreadySatisfiedAtBase(events)) {
+      return {
+        ok: true,
+        detail: "the user-named check already passes on the untouched tree; nothing to change",
+      };
+    }
+    return {
+      ok: false,
+      detail:
+        "baseline passed before any edit; the checks may not test anything. " +
+        "Record a stricter contract (contract_set) whose checks fail on the untouched tree, then repair.",
+    };
   }
 
   const firstRun = events.find((event) => event.type === "acceptance_checked" && event.seq > bound);
@@ -156,6 +161,62 @@ export function redFirstEvidence(events: readonly AgentEvent[]): { ok: boolean; 
           "first run passed before any change; the checks may not test anything. " +
           "Record a stricter contract (contract_set) whose checks fail on the untouched tree, then repair.",
       };
+}
+
+/**
+ * "Nothing to change" is a legitimate outcome: the user asked for a fix that a
+ * previous run in the same repository already applied. Accepting that without
+ * proof would let any weak check rubber-stamp an empty run, so the exception is
+ * narrow:
+ *
+ *   - the contract was sealed in *this* run, and its baseline (run before any
+ *     edit) passes;
+ *   - the run made no edits;
+ *   - at least one criterion is the user's own words, not one the model
+ *     invented — its check text appears in the requirement;
+ *   - that criterion passed in the baseline.
+ *
+ * Then the untouched tree already satisfies the user's own check, and the
+ * honest result is "already satisfied" rather than a manufactured change.
+ */
+export function alreadySatisfiedAtBase(events: readonly AgentEvent[]): boolean {
+  const recorded = [...events].reverse().find((event) => event.type === "contract_recorded");
+  if (!recorded || recorded.type !== "contract_recorded") return false;
+  const contract = recorded.contract as SealedContract;
+  const start = latestRunStartSeq(events);
+  if (recorded.seq < start) return false;
+
+  const baseline = events.find((event) => event.type === "baseline_checked" && event.seq > recorded.seq);
+  if (!baseline || baseline.type !== "baseline_checked") return false;
+  if (baseline.results.some((result) => !result.ok)) return false;
+
+  const edited = events.some(
+    (event) =>
+      event.type === "tool_completed" &&
+      event.status === "success" &&
+      (event.name === "edit" || event.name === "write") &&
+      event.seq >= start,
+  );
+  if (edited) return false;
+
+  const userText = events
+    .filter(
+      (event): event is Extract<AgentEvent, { type: "user_message" }> =>
+        event.type === "user_message" && event.seq >= start,
+    )
+    .map((event) => normalizeForMatch(event.text))
+    .join(" ");
+
+  return contract.criteria.some((criterion) => {
+    const needle = normalizeForMatch(criterion.check);
+    if (needle.length === 0) return false;
+    const result = baseline.results.find((candidate) => candidate.id === criterion.id);
+    return result?.ok === true && userText.includes(needle);
+  });
+}
+
+function normalizeForMatch(text: string): string {
+  return text.toLowerCase().replace(/[`'"]/g, "").replace(/\s+/g, " ").trim();
 }
 
 const WEAKENING_PATTERNS: ReadonlyArray<{ pattern: RegExp; label: string }> = [

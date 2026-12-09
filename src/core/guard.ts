@@ -6,7 +6,7 @@
 import type { AgentEvent } from "./events.js";
 import { latestRunStartSeq, scopeToCurrentRun } from "./events.js";
 import { hasContract, latestContract, latestSealSeq } from "./acceptance.js";
-import { auditContract, redFirstEvidence, type SealedContract } from "./acceptance-integrity.js";
+import { alreadySatisfiedAtBase, auditContract, redFirstEvidence, type SealedContract } from "./acceptance-integrity.js";
 import { checkCommand, checkToolName } from "./safety.js";
 import { decideParking, type ParkPolicy } from "./parking.js";
 import type { ToolIntent } from "./types.js";
@@ -179,6 +179,10 @@ export function requireAcceptancePass(events: readonly AgentEvent[]): GuardViola
       message: `Contract integrity failed: ${audit.problems.join("; ")}`,
     };
   }
+
+  // A fresh run whose user-named check already passes on the untouched tree has
+  // nothing to change; the baseline recorded at seal time is its evidence.
+  if (alreadySatisfiedAtBase(events)) return null;
 
   let lastCheck: Extract<AgentEvent, { type: "acceptance_checked" }> | null = null;
   let lastEdit = 0;
