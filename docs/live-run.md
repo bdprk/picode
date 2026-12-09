@@ -95,3 +95,36 @@ model finished the task without losing the requirement.
 This run also surfaced a Windows-specific bug: a CRLF file could not be
 exact-match edited with the LF text the model sends. The edit tool now retries
 with both sides normalized; a regression test covers it.
+
+## Repeated runs in the same repository (the stale-green bug)
+
+Two consecutive invocations in one repository exposed a class of bug that a
+single clean run cannot: the log is append-only and per repository, so the
+second run sees the first run's events. Three separate leaks were found and
+fixed, each with a regression test:
+
+- **Stale green.** Completion accepted an `acceptance_checked` recorded before
+  the current seal or before the current run started. A fresh run could claim
+  done without touching the tree. Evidence now has to be recorded after
+  `max(latest seal, run start)`.
+- **Replayed prose.** The recent-turns band replayed the earlier process's
+  conversation verbatim. The model read "already fixed" in old prose and
+  answered without reading the file, while the tree had actually moved. Raw
+  turns are now scoped to the current session (run-id prefix); continuity comes
+  from the checkpoint, fact ledger, and lessons, which are derived facts.
+- **Unbounded untested edit.** An edit without acceptance disabled the stall
+  detector forever, so such a run spun to the iteration cap (40). The edit
+  still gets a full allowance, but a model that keeps answering without
+  checking its own edit now parks `no_progress` (observed: 27 iterations).
+
+After the fixes, the same scenario — a repository with four earlier runs, a
+tree reset to the buggy seed — completed again:
+
+```
+Status: complete
+Acceptance: 1/1 passed
+Cache: cache hit 89.0% over 17 responses
+Iterations: 17
+```
+
+Fresh repository, same task, same provider: complete, 1/1, 94.1% cache.
