@@ -391,7 +391,7 @@ async function checkCompaction(
       return true;
     }
     throw new Error(
-      `context_budget: this turn needs ${before} tokens but only ${budget.usableTokens} are usable, and there was nothing old enough to compact away. ` +
+      `context_budget: this turn needs ${before} tokens but only ${budget.usableTokens} are usable, and the emergency compaction produced nothing (${options.coordinator.describeEmpty?.() ?? "unknown reason"}). ` +
         `Raise --context-window, or leave tool-output offload on so a large read becomes a pointer.`,
     );
   }

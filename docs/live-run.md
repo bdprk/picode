@@ -296,10 +296,13 @@ The installed `dist/` binary replays the same shipped golden as well:
 complete, 1/1 acceptance, 9 iterations, no provider call.
 
 - 30K window, 27.2 KB + 18.5 KB specs, offload off: the second read needed
-  17822 tokens against usable 15000, and the emergency summariser returned
-  nothing, so the loop refused to send the request ("nothing old enough to
-  compact away"). The trigger works; the summarisation of that oversized slice
-  did not.
+  17822 tokens against usable 15000. The emergency summariser returned nothing,
+  so the loop refused to send the request. That refusal used to say only
+  "nothing old enough to compact away", which misdiagnosed this case (content
+  was there; the summarisation yielded nothing). The service now records which
+  empty state it hit and the loop reports it, so the same refusal reads
+  `... produced nothing (all shards produced no output)`. The trigger works;
+  the summarisation of that oversized slice is what failed.
 
 Seven real attempts now. A committed compaction has been observed once (34K window,
 three specs; frozenUpTo 15, tokensBefore 15672) but that recording predates the

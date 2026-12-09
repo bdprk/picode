@@ -41,6 +41,7 @@ export class CompactionService implements CompactionPort {
   /** Context size right after the last swap; growth is measured from here. */
   private postSwapTokens = 0;
   private readonly shardTimeoutMs: number;
+  private emptyReason = "";
 
   constructor(private readonly options: CompactionServiceOptions) {
     this.clock = options.clock ?? Date.now;
@@ -118,6 +119,10 @@ export class CompactionService implements CompactionPort {
     return this.commit(ready, options.tokens ?? 0, options.reason ?? "manual");
   }
 
+  describeEmpty(): string {
+    return this.emptyReason;
+  }
+
   private kickPrecompute(instructions?: string): Promise<CompactedPrefix | null> {
     if (this.precompute) return this.precompute;
 
@@ -127,13 +132,22 @@ export class CompactionService implements CompactionPort {
     const frozen = this.options.log
       .all()
       .filter((event) => event.seq > from && isSummarizable(event.type));
-    if (frozen.length === 0) return Promise.resolve(null);
+    if (frozen.length === 0) {
+      this.emptyReason = "no summarizable events in the frozen slice";
+      return Promise.resolve(null);
+    }
+    this.emptyReason = "";
     const frozenUpTo = maxSeq(frozen);
 
     const promise = this.summarizeFrozen(frozen, frozenUpTo, instructions)
       .catch(() => null)
       .then((prefix) => {
-        if (prefix) this.ready = prefix;
+        if (prefix) {
+          this.ready = prefix;
+          this.emptyReason = "";
+        } else {
+          this.emptyReason = "all shards produced no output";
+        }
         return prefix;
       })
       .finally(() => {

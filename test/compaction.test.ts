@@ -111,6 +111,16 @@ test("all shards failing leaves the service idle, no hollow summary", async () =
   const svc = service(log, ["intent_progress", "code_errors", "user_verbatim"]);
   assert.equal(await svc.compactNow({ reason: "manual" }), false);
   assert.equal(svc.activePrefix, null);
+  assert.equal(svc.describeEmpty(), "all shards produced no output");
+});
+
+test("an empty frozen slice says why there was nothing to compact", async () => {
+  const log = new InMemoryRunLog();
+  await log.append({ type: "run_started", runId: "r", ts: 1, taskId: "t" });
+  const svc = service(log);
+  assert.equal(await svc.compactNow({ reason: "manual" }), false);
+  assert.equal(svc.activePrefix, null);
+  assert.equal(svc.describeEmpty(), "no summarizable events in the frozen slice");
 });
 
 test("manual compaction works below every threshold and covers only new events", async () => {

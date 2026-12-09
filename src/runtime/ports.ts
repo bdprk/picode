@@ -128,6 +128,9 @@ export interface CompactionPort {
   onContextMeasured(tokens: number): Promise<boolean>;
   /** Record the measured size after a swap, so growth is counted from there. */
   notePostSwapTokens(tokens: number): void;
+  /** Why the last compaction produced nothing, when it did. */
+  describeEmpty?(): string;
+
   compactNow(options?: {
     reason?: "auto" | "manual";
     instructions?: string;
