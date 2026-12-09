@@ -59,7 +59,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 ```bash
 npm install
-npm test                  # 300 tests
+npm test                  # 302 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -189,7 +189,7 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Status
 
-- 300 tests pass; `tsc --noEmit` clean.
+- 302 tests pass; `tsc --noEmit` clean.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
@@ -217,15 +217,13 @@ reviewer is treated as an infrastructure fault: the run stops with
 - The repo map is regex-based, not tree-sitter; it misses dynamic imports and
   languages beyond the supported declaration forms.
 - The eval baseline is scripted; no real-provider baseline has been recorded.
-- Checkpoint rollback exists as an adapter but the loop never triggers it
-  automatically: a broken tree is left for the operator or the next run.
+- Automatic rollback is conservative: it restores the last green checkpoint at
+  most once per run, after repeated acceptance failures.
 
 ## Next steps
 
 1. Run the real-model path with a provider key; record golden transcripts and a
    behavioural eval baseline on 5–10 real long tasks.
-2. Automatic rollback policy: detect a broken tree and restore the last green
-   checkpoint without waiting for an operator.
-3. Symbol-aware editing (replace by symbol, not by raw text) on top of the repo
+2. Symbol-aware editing (replace by symbol, not by raw text) on top of the repo
    map, and a tree-sitter extractor for accurate multi-language indexing.
-4. Multi-provider cost/latency comparison on the same eval corpus.
+3. Multi-provider cost/latency comparison on the same eval corpus.

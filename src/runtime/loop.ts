@@ -44,6 +44,8 @@ export interface RunOptions {
   onContext?: (event: "assembled" | "swapped") => void;
   /** Observed provider usage per turn, for cache metering. */
   onUsage?: (seq: number, usage: import("../core/types.js").Usage) => void;
+  /** Restore the last green checkpoint after this many failed acceptance runs. */
+  autoRollbackThreshold?: number;
   /** Recoverability: a cheap snapshot after every tool batch. */
   checkpoints?: import("../runtime/ports.js").CheckpointPort;
 }
@@ -245,6 +247,38 @@ async function tryComplete(
       ts: clock(),
       text: `[GUARD ${violation.code}] ${violation.message}`,
     });
+
+    // A tree that keeps failing acceptance is a candidate for restore: the
+    // operator's last green state is a better base than a half-broken one.
+    const threshold = options.autoRollbackThreshold ?? 3;
+    if (violation.code === "acceptance_failed" && threshold > 0 && options.checkpoints) {
+      const all = options.log.all();
+      // Restore at most once per run: a second restore to the same state would
+      // just repeat the cycle.
+      const alreadyRolledBack = all.some((event) => event.type === "rollback_performed");
+      const failures = all.filter(
+        (event) => event.type === "system_note" && event.text.startsWith("[GUARD acceptance_failed]"),
+      ).length;
+      if (alreadyRolledBack) return false;
+      if (failures >= threshold) {
+        const green = [...options.checkpoints.history()].reverse().find((record) => record.kind === "green");
+        const restored = await options.checkpoints.rollbackToGreen();
+        if (restored) {
+          await options.log.append({
+            type: "rollback_performed",
+            runId: options.runId,
+            ts: clock(),
+            sha: green?.sha ?? "",
+          });
+          await options.log.append({
+            type: "system_note",
+            runId: options.runId,
+            ts: clock(),
+            text: `[ROLLBACK] Restored the last green checkpoint ${green?.sha.slice(0, 8) ?? ""}. Re-apply the change from that state.`,
+          });
+        }
+      }
+    }
     return false;
   }
 

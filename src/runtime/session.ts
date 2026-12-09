@@ -43,6 +43,7 @@ export interface SessionOptions {
   maxToolCalls?: number;
   timeoutMs?: number;
   maxIterations?: number;
+  autoRollbackThreshold?: number;
 }
 
 export class AgentSession {
@@ -86,6 +87,9 @@ export class AgentSession {
       reviewer: this.options.reviewer,
       clock: this.options.clock,
       ...(this.options.maxIterations ? { maxIterations: this.options.maxIterations } : {}),
+      ...(this.options.autoRollbackThreshold !== undefined
+        ? { autoRollbackThreshold: this.options.autoRollbackThreshold }
+        : {}),
       ...(this.options.maxToolCalls ? { maxToolCalls: this.options.maxToolCalls } : {}),
       ...(this.options.timeoutMs ? { timeoutMs: this.options.timeoutMs } : {}),
       onUsage: (seq, usage) => this.observeUsage(seq, usage),
@@ -239,6 +243,7 @@ export function composeSession(
     maxToolCalls?: number;
     timeoutMs?: number;
     maxIterations?: number;
+    autoRollbackThreshold?: number;
   },
 ): AgentSession {
   const policy = ports.policy ?? DEFAULT_COMPACTION_POLICY;
@@ -301,6 +306,7 @@ export function composeSession(
     ...(ports.maxToolCalls ? { maxToolCalls: ports.maxToolCalls } : {}),
     ...(ports.timeoutMs ? { timeoutMs: ports.timeoutMs } : {}),
     ...(ports.maxIterations ? { maxIterations: ports.maxIterations } : {}),
+    ...(ports.autoRollbackThreshold !== undefined ? { autoRollbackThreshold: ports.autoRollbackThreshold } : {}),
   });
 }
 
