@@ -12,6 +12,8 @@ compaction design is recorded in
 what a fresh run may inherit from earlier ones in
 [docs/adr/0003-run-scoped-evidence.md](docs/adr/0003-run-scoped-evidence.md).
 A real-provider run is written up in [docs/live-run.md](docs/live-run.md).
+Every guarantee the harness makes, mapped to the test that enforces it, is in
+[docs/harness-spec.md](docs/harness-spec.md).
 
 ## Core idea
 
