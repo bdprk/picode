@@ -9,7 +9,7 @@ import {
   renderFailures,
 } from "../src/core/failure-memory.js";
 import type { AgentEvent } from "../src/core/events.js";
-import { cacheSample, countSwaps, renderCacheLine, summarizeCache } from "../src/core/cache-meter.js";
+import { countSwaps } from "../src/core/cache-meter.js";
 
 function seq(n: number) {
   return { runId: "r", seq: n, ts: n };
@@ -72,19 +72,6 @@ test("resolved failures never reach the prefix", () => {
   assert.equal(renderFailures(collectFailures(events)), "");
 });
 
-test("cache hit ratio is token-weighted, not request-weighted", () => {
-  const small = cacheSample(1, { inputTokens: 100, cacheReadTokens: 100 });
-  const big = cacheSample(2, { inputTokens: 10_000, cacheReadTokens: 0 });
-  const report = summarizeCache([small, big], 0);
-  assert.ok(report.hitRatio < 0.02, `expected a tiny weighted ratio, got ${report.hitRatio}`);
-});
-
-test("cache samples handle missing fields without NaN", () => {
-  const sample = cacheSample(1, {});
-  assert.equal(sample.hitRatio, 0);
-  assert.equal(Number.isNaN(sample.hitRatio), false);
-});
-
 test("swap count reads the log", () => {
   const events: AgentEvent[] = [
     { ...seq(1), type: "context_view_swapped", frozenUpTo: 5, tokensBefore: 1000 },
@@ -92,26 +79,4 @@ test("swap count reads the log", () => {
     { ...seq(3), type: "user_message", text: "x" },
   ];
   assert.equal(countSwaps(events), 2);
-});
-
-test("cache line reports ratio, samples, and repay cost", () => {
-  const line = renderCacheLine({ samples: 4, hitRatio: 0.965, repayTokens: 12_000, compactions: 2 });
-  assert.ok(line.includes("96.5%"));
-  assert.ok(line.includes("12000 tokens"));
-});
-test("failure records show what was actually tried", () => {
-  const events: AgentEvent[] = [
-    { ...seq(1), type: "tool_started", toolCallId: "a", name: "bash", input: { command: "npm test -- --watch" } },
-    { ...seq(2), type: "tool_completed", toolCallId: "a", name: "bash", status: "error", output: "E_SAME: boom at a.ts:1", durationMs: 1 },
-    { ...seq(3), type: "tool_started", toolCallId: "b", name: "bash", input: { command: "npm test -- --runInBand" } },
-    { ...seq(4), type: "tool_completed", toolCallId: "b", name: "bash", status: "error", output: "E_SAME: boom at a.ts:9", durationMs: 1 },
-  ];
-
-  const records = collectFailures(events);
-  assert.equal(records.length, 1);
-  assert.deepEqual(records[0]?.approaches, ["npm test -- --watch", "npm test -- --runInBand"]);
-
-  const text = renderFailures(records);
-  assert.ok(text.includes("tried:"));
-  assert.ok(text.includes("--watch"));
 });

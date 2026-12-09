@@ -89,8 +89,3 @@ export function decideCommit(input: CommitContext): CommitDecision {
     reason: "mid-work: a swap now would invalidate the prefix cache without a phase change to show for it",
   };
 }
-
-/** Estimated tokens re-billed when the prefix changes: the stable head. */
-export function prefixCost(stableHeadTokens: number): number {
-  return Math.max(0, stableHeadTokens);
-}

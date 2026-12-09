@@ -11,7 +11,7 @@ import { extractLedger, pinsFromLedger, renderLedger as renderFactLedger } from 
 import { assembleContext } from "../core/compaction/view.js";
 import { evaluateTrace, type TraceReport } from "../core/eval.js";
 import { collectFailures } from "../core/failure-memory.js";
-import { cacheSample, countSwaps, renderCacheLine, summarizeCache, type CacheReport } from "../core/cache-meter.js";
+import { countSwaps } from "../core/cache-meter.js";
 import { auditCache, renderCacheAudit, type CacheAudit, type CacheObservation } from "../core/cache-audit.js";
 import type { Guard, PreToolGuard } from "../core/guard.js";
 import type { ReviewerPort } from "../core/review.js";
@@ -44,7 +44,6 @@ export interface SessionOptions {
 
 export class AgentSession {
   private runCounter = 0;
-  private readonly cacheSamples: ReturnType<typeof cacheSample>[] = [];
   private readonly cacheObservations: CacheObservation[] = [];
 
   constructor(private readonly options: SessionOptions) {}
@@ -81,20 +80,8 @@ export class AgentSession {
     return { compacted, frozenUpTo: this.options.compaction.activePrefix?.frozenUpTo ?? null };
   }
 
-  /**
-   * Cache picture. Samples come from observed provider usage; the runtime does
-   * not fabricate numbers when a provider reports none.
-   */
-  cacheReport(prefixTokens = 0): CacheReport {
-    return {
-      ...summarizeCache(this.cacheSamples, prefixTokens),
-      compactions: countSwaps(this.options.log.all()),
-    };
-  }
-
   /** Record one provider usage sample so the cache ratio is measurable. */
-  observeUsage(seq: number, usage: Parameters<typeof cacheSample>[1]): void {
-    this.cacheSamples.push(cacheSample(seq, usage));
+  observeUsage(seq: number, usage: import("../core/types.js").Usage): void {
     this.cacheObservations.push({
       seq,
       at: Date.now(),
@@ -118,13 +105,6 @@ export class AgentSession {
 
   cacheAuditLine(): string {
     return renderCacheAudit(this.cacheAudit());
-  }
-
-  cacheLine(prefixTokens = 0): string {
-    return renderCacheLine({
-      ...summarizeCache(this.cacheSamples, prefixTokens),
-      compactions: countSwaps(this.options.log.all()),
-    });
   }
 
   failures(): ReturnType<typeof collectFailures> {

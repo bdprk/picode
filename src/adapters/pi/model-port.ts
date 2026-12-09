@@ -231,6 +231,11 @@ export interface PiAdapterOptions {
   model: Model<string>;
   apiKey?: string;
   maxOutputTokens?: number;
+  /**
+   * Stable per-conversation identifier. Providers use it for cache affinity:
+   * the same session id keeps requests routed to the same cache shard.
+   */
+  sessionId?: string;
   /** Extra options forwarded verbatim to pi-ai. */
   streamOptions?: Record<string, unknown>;
 }
@@ -308,6 +313,7 @@ export class PiModelPort implements ModelPort {
         signal,
         ...(this.options.apiKey ? { apiKey: this.options.apiKey } : {}),
         ...(this.options.maxOutputTokens ? { maxTokens: this.options.maxOutputTokens } : {}),
+        ...(this.options.sessionId ? { sessionId: this.options.sessionId } : {}),
         ...this.options.streamOptions,
       },
     );
@@ -365,6 +371,7 @@ export class PiSummarizer implements SummarizerPort {
         ...(this.options.apiKey ? { apiKey: this.options.apiKey } : {}),
         ...(this.options.maxOutputTokens ? { maxTokens: this.options.maxOutputTokens } : {}),
         cacheRetention: "none",
+        ...(this.options.sessionId ? { sessionId: this.options.sessionId } : {}),
         ...this.options.streamOptions,
       },
     );

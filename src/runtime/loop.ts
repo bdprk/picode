@@ -13,7 +13,7 @@ import { decideParking } from "../core/parking.js";
 import { DEFAULT_OFFLOAD_POLICY, offloadIndex, shouldOffload, type OffloadPolicy } from "../core/output-offload.js";
 import type { ReviewerPort } from "../core/review.js";
 import { TokenMeter } from "../core/token-meter.js";
-import type { Decision, Message, ModelInfo, Task } from "../core/types.js";
+import type { Decision, ModelInfo, Task } from "../core/types.js";
 import type { ContextBuilder } from "./context-builder.js";
 import type { Clock, CompactionPort, ModelPort, RunLog, SidecarStore, ToolPort } from "./ports.js";
 
@@ -316,13 +316,4 @@ async function assertFits(options: RunOptions, budget: ReturnType<typeof allocat
       `context_budget: still ${after.estimate.tokens} tokens after compaction, usable is ${budget.usableTokens}`,
     );
   }
-}
-
-export function messagesFromEvents(events: readonly AgentEvent[]): Message[] {
-  const messages: Message[] = [];
-  for (const event of events) {
-    if (event.type === "user_message") messages.push({ role: "user", content: event.text });
-    if (event.type === "assistant_message") messages.push({ role: "assistant", content: event.text });
-  }
-  return messages;
 }

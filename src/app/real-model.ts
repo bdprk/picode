@@ -107,7 +107,15 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
 
   // The ambient-auth marker means "use the provider's own login"; do not send it.
   const apiKey = chosen.apiKey === AMBIENT_KEY ? undefined : chosen.apiKey;
-  const adapterOptions = { model, ...(apiKey ? { apiKey } : {}), maxOutputTokens: Math.min(8_000, model.maxTokens) };
+  // One stable id for the whole session: it is what keeps a long conversation
+  // on one provider cache shard instead of drifting between them.
+  const sessionId = `picode-${process.pid}-${Date.now().toString(36)}`;
+  const adapterOptions = {
+    model,
+    ...(apiKey ? { apiKey } : {}),
+    maxOutputTokens: Math.min(8_000, model.maxTokens),
+    sessionId,
+  };
 
   const router = new ToolRouter(
     { log, runId: "session", clock: Date.now, inner: new WorkspaceTools({ root: config.cwd, runner }) },
