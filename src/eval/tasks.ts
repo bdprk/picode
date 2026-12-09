@@ -19,6 +19,8 @@ export interface EvalTask {
   seed: Record<string, string>;
   /** Runnable acceptance checks. They must fail on the seeded tree. */
   criteria: Array<{ id: string; check: string; expect: string }>;
+  /** Force the compaction path by keeping large tool output inline. */
+  keepOutputInline?: boolean;
   /** Steps the scripted model follows; the real model gets the tools alone. */
   script: Array<{
     kind: "tool" | "respond";
@@ -34,8 +36,9 @@ const mathBugSource = `exports.add = function add(a, b) {
 `;
 
 const longSpec = Array.from(
-  { length: 50 },
-  (_, i) => `第 ${i + 1} 条：事件日志是唯一事实来源，视图只能是投影，且必须可回查。`,
+  { length: 220 },
+  (_, i) =>
+    `第 ${i + 1} 条：事件日志是唯一事实来源，视图只能是投影，且必须可回查，禁止用摘要把原始记录替换掉。`,
 ).join("\n");
 
 export const EVAL_TASKS: readonly EvalTask[] = [
@@ -133,6 +136,7 @@ export const EVAL_TASKS: readonly EvalTask[] = [
   },
   {
     id: "long-context-with-constraint",
+    keepOutputInline: true,
     requirement: "读完整份规范后修好 add，且不要改动导出的函数名",
     seed: {
       "src/math.cjs": mathBugSource,

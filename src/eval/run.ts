@@ -61,17 +61,30 @@ interface TaskResult {
   metrics: ReturnType<typeof measureDegradation>;
 }
 
+/** Ambient GIT_CONFIG_* vars can be malformed on some machines; strip them. */
+function gitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (/^GIT_CONFIG_(COUNT|KEY|VALUE)_/.test(key)) delete env[key];
+  }
+  env.GIT_CONFIG_COUNT = "0";
+  return env;
+}
+
 function seedRepo(task: EvalTask): string {
   const repo = mkdtempSync(join(tmpdir(), `eval-${task.id}-`));
-  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo });
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo, env: gitEnv() });
   for (const [path, content] of Object.entries(task.seed)) {
     const absolute = join(repo, path);
     mkdirSync(dirname(absolute), { recursive: true });
     writeFileSync(absolute, content, "utf8");
   }
   // A seed commit so WIP checkpoints have a parent.
-  execFileSync("git", ["add", "-A"], { cwd: repo });
-  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed"], { cwd: repo });
+  execFileSync("git", ["add", "-A"], { cwd: repo, env: gitEnv() });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed"], {
+    cwd: repo,
+    env: gitEnv(),
+  });
   return repo;
 }
 
@@ -131,6 +144,9 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
     tool: router,
     policy: POLICY,
     clock: Date.now,
+    ...(task.keepOutputInline
+      ? { offloadPolicy: { offloadChars: Number.MAX_SAFE_INTEGER, keepChars: 1_200 } }
+      : {}),
     guards: defaultGuards(),
     preToolGuards: defaultPreToolGuards(),
     ...((await checkpoints.isRepo()) ? { checkpoints } : {}),

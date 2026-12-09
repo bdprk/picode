@@ -127,6 +127,7 @@ Current baseline (scripted model, 4 tasks):
 tasks=4 completed=3 compactions=1
 repeatedReads=0 repeatedErrors=0
 parked: blocked-then-park (5 iterations instead of hitting the cap)
+long-context-with-constraint: 27 events, 1 compaction, 0 repeated reads
 ```
 
 ## Repository map
