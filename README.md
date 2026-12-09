@@ -68,7 +68,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 320 tests
+npm test                  # 329 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -261,9 +261,10 @@ count.
 
 ## Status
 
-- 326 tests pass; `tsc --noEmit` clean.
+- 329 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
-  global install answers `picode --version` / `--help` and runs tasks.
+  global install answers `picode --version` / `--help`; the installed binary
+  itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
@@ -275,7 +276,10 @@ count.
   acceptance execution, live reviewer approval, WIP + green checkpoints, and
   measured prompt-cache hit rates of **66–96% (typically above 90%)**. A live
   run with a forced 40K window triggered a real compaction mid-task and still
-  completed with 1/1 acceptance (84.5% cache, 16 responses).
+  completed with 1/1 acceptance (84.5% cache, 16 responses). A forced 12K
+  window compacted three times in one run on the current code (frozen
+  watermarks 72/77/82, sidecars written); see
+  [docs/live-run.md](docs/live-run.md).
 - Cache hit rate on those live runs went from **57.6% → typically 90%+** after
   moving per-turn state out of the request prefix. The rule is structural:
   anything that changes every turn must come *after* the append-only history.
