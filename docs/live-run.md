@@ -152,3 +152,21 @@ Two bugs surfaced while forcing it, both fixed:
   usable context. That is now refused with the actual numbers and the remedy
   (raise the window, or let offload turn the read into a pointer) instead of a
   bare "compaction produced nothing".
+
+## Tool-output offload and green-beats-park (real run)
+
+A 58 KB data file with the searched value at line 900 (far past any head/tail).
+The read was offloaded (`offloads=2`), the model recovered the exact line,
+wrote only the value into `answer.txt`, and acceptance passed 1/1.
+
+The first time this scenario ran, the model completed and acceptance passed,
+yet the run parked `failure_exhausted` for a command it had retried three times
+on the way. Completion is now tried before parking, and the acceptance gate no
+longer escapes when a park is "justified"; the re-run completes:
+
+```
+Status: complete
+Acceptance: 1/1 passed
+Cache: 90.6% over 15 responses
+offloads: 2
+```
