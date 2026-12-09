@@ -224,21 +224,28 @@ npm run replay:golden -> complete, 1/1 acceptance, 8 iterations
 Exit 0 end to end. The shipped golden replays on a clean checkout with no
 provider key and no network beyond `npm install`.
 
-## Compacting goldens: partial evidence
+## Compacting goldens: what is and is not captured yet
 
-A forced 20K-window run completed (1/1 acceptance, 15 turns) and its precompute
-summarizer calls were recorded (`<golden>.summaries`, 97 KB from real shard
-outputs), but no compaction committed inside the wall clock (usable was 10K,
-the trigger 8.5K; the inline spec read fitted under it).
+Five layers are recorded: model decisions, tool observations (with handler
+events), command results, compaction summaries, and review verdicts. The
+first three replay live end to end. The compaction layer has partial evidence:
 
-So the summary layer is exercised by unit tests and by real precompute output,
-while the full replay of a *committed* compaction is still to be captured.
-The other three layers (decisions, tool observations with handler events,
-command results) are verified live end to end.
+- 20K window / 28 KB spec: completed 1/1, precompute summaries recorded
+  (97 KB), no commit - the inline read fitted under usable.
+- 14K window: completed 2/2, no commit - a 28 KB read is ~7K tokens and
+  usable was 7K, so it fits exactly.
+- 12K window, offload on: committed 3 compactions, but the model ran 43
+  tool calls into the wall clock; no replayable complete transcript.
+- 34K window, 3 specs (~48 KB): committed a real compaction (frozenUpTo 15,
+  tokensBefore 15672, shards ok/ok/failed) and parked no_progress; the
+  recording predates the reviewer layer, so it cannot be fully replayed.
+- 34K window, 4 specs (~76 KB): wall-clock timeout, no commit.
+- 34K window, 3 specs, reviewer layer on: completed 1/1 but no commit - the
+  model did not read enough for cumulative growth, so nothing to replay.
 
-A second attempt at 14K also completed without a commit (2/2 acceptance, 19
-turns): a 28 KB spec read is about 7K tokens, and usable was 7K — it fits
-under the trigger. Forcing a committed compaction needs a window below the size
-of the read (12K or less); at that size this rotating model took 40+ turns or
-hit the wall clock in three attempts. So the compacting-golden capture is a
-recorded next step, not a claimed result.
+What this means: with a real provider, a commit is model-behaviour dependent,
+and forcing it with a tiny window makes this rotating model flail. The summary
+and review layers are covered by unit and integration tests (a recorded
+compaction replays to the same checkpoint with zero summarizer calls). A single
+transcript that commits a compaction AND carries review verdicts is still to
+be captured - a recorded next step, not a claimed result.
