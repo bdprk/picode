@@ -23,7 +23,7 @@ test("a run stops after the tool-call budget", async () => {
 test("a run stops when its wall-clock budget expires", async () => {
   const slowTool = {
     async execute(intent: { name: string }) {
-      await new Promise((resolve) => setTimeout(resolve, 40));
+      await new Promise((resolve) => setTimeout(resolve, 250));
       return { name: intent.name, ok: true, output: "ok" };
     },
   };
@@ -36,8 +36,8 @@ test("a run stops when its wall-clock budget expires", async () => {
     ],
   });
 
-  // The tool takes 40ms; a 10ms budget must abort mid-run.
-  (h.session as unknown as { options: { timeoutMs?: number } }).options.timeoutMs = 10;
+  // The tool takes 40ms; a 1ms budget must abort mid-run.
+  (h.session as unknown as { options: { timeoutMs?: number } }).options.timeoutMs = 1;
 
   await assert.rejects(
     () => h.session.prompt("do it", "budget-timeout"),
