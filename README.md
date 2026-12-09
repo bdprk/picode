@@ -59,6 +59,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 ```bash
 npm install
+npm run build             # produces dist/main.js
 npm test                  # 303 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
@@ -70,6 +71,10 @@ npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /rollback | /quit
 npm run verify            # typecheck + tests + the pi-adapter demo
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
+
+# or install the CLI and use it directly:
+npm install -g ./picode-0.1.0.tgz
+picode "<task>" --cwd <repo> --timeout-ms 600000
 ```
 
 Real model (needs a provider key; without one the fake script is used):

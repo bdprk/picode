@@ -15,6 +15,27 @@ import { pathToFileURL } from "node:url";
 
 import { buildRealModelSession, hasRealModel, resolveModel } from "./app/real-model.js";
 
+const USAGE = `picode - autonomous coding agent for long tasks
+
+Usage:
+  picode "<task>" [options]
+
+Options:
+  --cwd <dir>            repository to work in (default: current directory)
+  --max-iterations <n>   hard cap on model turns (default: 40)
+  --max-tool-calls <n>   hard cap on tool executions
+  --timeout-ms <n>       wall-clock budget for the run
+  --context-window <n>   override the model window (testing compaction)
+  --no-offload           keep large tool output inline (testing compaction)
+  -h, --help             show this help
+
+Environment:
+  PI_PROVIDER / PI_MODEL / PI_API_KEY   provider and model
+  ANTHROPIC_API_KEY / OPENAI_API_KEY / DEEPSEEK_API_KEY also accepted
+  Uses ~/.pi/agent/models.json providers when no key is exported
+
+Output: a handoff report on stdout. Exit code 0 only for a complete run.`;
+
 interface Args {
   prompt: string;
   cwd: string;
@@ -73,7 +94,12 @@ export function parseArgs(argv: readonly string[]): Args {
 }
 
 async function main(): Promise<void> {
-  const args = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.log(USAGE);
+    return;
+  }
+  const args = parseArgs(argv);
 
   if (!hasRealModel()) {
     console.error(
