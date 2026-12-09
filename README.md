@@ -328,7 +328,8 @@ count.
   13 turns and at 8 turns). The 8-turn run recorded a self-contained golden
   (decisions, tool observations with handler events, command results) and a
   review verdict. A nine-turn real transcript replayed to the same complete
-  1/1 in nine turns with zero provider calls and zero tool execution.
+  1/1 in nine turns with zero provider calls and zero tool execution, and the
+  installed binary replays the same golden the same way.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream

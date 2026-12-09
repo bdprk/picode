@@ -291,3 +291,6 @@ Exit 0. The first clean-clone attempt also caught a flaky wall-clock test
 
 The one case still uncaptured is a transcript that commits a compaction
 (see the section above): a five-layer recording of a compacting run.
+
+The installed `dist/` binary replays the same shipped golden as well:
+complete, 1/1 acceptance, 9 iterations, no provider call.
