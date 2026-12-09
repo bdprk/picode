@@ -72,7 +72,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 358 tests
+npm test                  # 359 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -323,7 +323,7 @@ count.
 
 ## Status
 
-- 358 tests pass; `tsc --noEmit` clean.
+- 359 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help`; the installed binary
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).

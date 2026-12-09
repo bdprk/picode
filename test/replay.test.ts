@@ -270,3 +270,41 @@ test("a recorded compaction replays its summaries into the same checkpoint", asy
   assert.ok(recorded.summary.length > 0);
   assert.equal(replayed.summary, recorded.summary);
 });
+
+test("review verdicts record and replay keyed by events and result", async () => {
+  const { InMemoryVerdictStore, RecordedReviewerPort } = await import("../src/adapters/replay/recorded-reviewer.js");
+  const signal = new AbortController().signal;
+  const events = [{ runId: "r", seq: 1, ts: 1, type: "user_message" as const, text: "fix" }];
+  const store = new InMemoryVerdictStore();
+
+  let calls = 0;
+  const recording = new RecordedReviewerPort(
+    {
+      async review() {
+        calls += 1;
+        return { approved: false, issues: ["tighten the check"] };
+      },
+    },
+    store,
+    { mode: "record" },
+  );
+  const first = await recording.review({ events, result: "done" }, signal);
+  assert.equal(calls, 1);
+  assert.deepEqual(first.issues, ["tighten the check"]);
+
+  let replayCalls = 0;
+  const replaying = new RecordedReviewerPort(
+    {
+      async review() {
+        replayCalls += 1;
+        throw new Error("no");
+      },
+    },
+    store,
+    { mode: "replay" },
+  );
+  const again = await replaying.review({ events: [{ runId: "r", seq: 9, ts: 9, type: "user_message", text: "fix" }], result: "done" }, signal);
+  assert.deepEqual(again, first);
+  assert.equal(replayCalls, 0);
+  await assert.rejects(() => replaying.review({ events, result: "different" }, signal), /replay_miss/);
+});

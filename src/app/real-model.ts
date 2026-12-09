@@ -30,6 +30,7 @@ import { FileDecisionStore, RecordedModelPort } from "../adapters/replay/recorde
 import { FileObservationStore, RecordedToolPort } from "../adapters/replay/recorded-tool.js";
 import { FileCommandResultStore, RecordedCommandRunner } from "../adapters/replay/recorded-command.js";
 import { FileSummaryStore, RecordedSummarizerPort } from "../adapters/replay/recorded-summarizer.js";
+import { FileVerdictStore, RecordedReviewerPort } from "../adapters/replay/recorded-reviewer.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { checkCommand } from "../core/safety.js";
@@ -268,14 +269,14 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
       ? { offloadPolicy: { offloadChars: Number.MAX_SAFE_INTEGER, keepChars: 1_200 } }
       : {}),
     // A reviewer with its own context: it reads the diff, not the author's story.
-    reviewer: new PiReviewer({
+    reviewer: withRecordedReviewer(new PiReviewer({
       root: config.cwd,
       runner,
       model,
       ...(apiKey ? { apiKey } : {}),
       ...(baseRef ? { baseRef } : {}),
       maxOutputTokens: 2_000,
-    }),
+    }), config),
   });
 
   return { session, log, modelInfo, checkpoints: checkpointed ? checkpoints : undefined };
@@ -309,6 +310,19 @@ function withRecordedCommands(
   }
   if (config.recordTo) {
     return new RecordedCommandRunner(inner, new FileCommandResultStore(config.recordTo + ".commands"), { mode: "record" });
+  }
+  return inner;
+}
+
+function withRecordedReviewer(
+  inner: import("../runtime/ports.js").ReviewerPort,
+  config: RealModelConfig,
+): import("../runtime/ports.js").ReviewerPort {
+  if (config.replayFrom) {
+    return new RecordedReviewerPort(inner, new FileVerdictStore(config.replayFrom + ".reviews"), { mode: "replay" });
+  }
+  if (config.recordTo) {
+    return new RecordedReviewerPort(inner, new FileVerdictStore(config.recordTo + ".reviews"), { mode: "record" });
   }
   return inner;
 }
