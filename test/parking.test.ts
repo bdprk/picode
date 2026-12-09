@@ -258,7 +258,7 @@ test("an untested edit is not a stall until the allowance is spent", () => {
   assert.equal(decision.reason, "no_progress");
 });
 
-test("repeated refusals of any completion guild count, not only acceptance", () => {
+test("repeated refusals of any completion guard count, not only acceptance", () => {
   const events: AgentEvent[] = [
     { ...seq(1), type: "run_started", taskId: "t" },
     {
