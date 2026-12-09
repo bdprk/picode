@@ -199,10 +199,10 @@ reviewer is treated as an infrastructure fault: the run stops with
 - **Live runs are verified**: the agent has completed real coding tasks through
   a local OpenAI-compatible gateway (`magpie`) with real file edits, real
   acceptance execution, live reviewer approval, WIP + green checkpoints, and
-  93–96% prompt-cache hit rates measured from provider usage.
-- Cache hit rate on those live runs went from **57.6% → 94–96%** after moving
-  per-turn state out of the request prefix. The rule is structural: anything
-  that changes every turn must come *after* the append-only history.
+  measured prompt-cache hit rates of **66–96% (typically above 90%)**.
+- Cache hit rate on those live runs went from **57.6% → typically 90%+** after
+  moving per-turn state out of the request prefix. The rule is structural:
+  anything that changes every turn must come *after* the append-only history.
 
 ## Known limitations
 
