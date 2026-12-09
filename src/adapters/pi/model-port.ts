@@ -171,6 +171,25 @@ export const MODEL_TOOLS: Tool[] = [
     },
   },
   {
+    name: "ls",
+    description: "List a directory inside the workspace.",
+    parameters: { type: "object", properties: { path: { type: "string" } } },
+  },
+  {
+    name: "grep",
+    description:
+      "Search file contents by regular expression. Use it to find call sites after repo_map locates a symbol.",
+    parameters: {
+      type: "object",
+      properties: {
+        pattern: { type: "string" },
+        path: { type: "string" },
+        maxResults: { type: "number" },
+      },
+      required: ["pattern"],
+    },
+  },
+  {
     name: "bash",
     description: "Run a shell command inside the workspace. Destructive and remote operations are refused.",
     parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },

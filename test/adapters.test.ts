@@ -9,6 +9,7 @@ import { FileMemoryStore } from "../src/adapters/fs/memory-store.js";
 import { FileSidecarStore } from "../src/adapters/fs/sidecar-store.js";
 import { FileProjectMapSource } from "../src/adapters/fs/project-map.js";
 import { FileSkillSource } from "../src/adapters/fs/skill-source.js";
+import { WorkspaceTools } from "../src/adapters/fs/tools.js";
 import { minimalEnv, NodeCommandRunner } from "../src/adapters/process/command-runner.js";
 import { checkCommand } from "../src/core/safety.js";
 import { renderMemory } from "../src/core/memory.js";
@@ -108,4 +109,31 @@ test("tool subprocess gets a minimal environment, not the parent's secrets", () 
   assert.equal(env.OPENAI_API_KEY, undefined);
   assert.equal(env.GITHUB_TOKEN, undefined);
   assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined);
+});
+
+test("grep finds content across the workspace with file:line locations", async () => {
+  const dir = await tempDir("pi-grep-");
+  await mkdir(join(dir, "src"), { recursive: true });
+  await writeFile(join(dir, "src", "a.ts"), "export const watermark = 1;\n", "utf8");
+  await writeFile(join(dir, "src", "b.ts"), "const other = 2;\n", "utf8");
+  await writeFile(join(dir, "src", "c.md"), "watermark docs\n", "utf8");
+
+  const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
+  const signal = new AbortController().signal;
+
+  const result = await tools.execute({ name: "grep", arguments: { pattern: "watermark" } }, signal);
+  assert.equal(result.ok, true);
+  assert.ok(result.output.includes("src/a.ts:1"));
+  assert.ok(result.output.includes("src/c.md:1"));
+  assert.ok(!result.output.includes("src/b.ts"));
+});
+
+test("grep refuses an invalid pattern", async () => {
+  const dir = await tempDir("pi-grep2-");
+  const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
+  const signal = new AbortController().signal;
+
+  const invalid = await tools.execute({ name: "grep", arguments: { pattern: "([" } }, signal);
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.errorCode, "E_ARGS");
 });

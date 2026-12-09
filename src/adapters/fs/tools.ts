@@ -32,6 +32,8 @@ export function workspacePathChecker(root: string): (rawPath: string) => { ok: b
   };
 }
 
+const SOURCES = [".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".go", ".rs", ".java", ".rb", ".md", ".json", ".yml", ".yaml"];
+
 const ok = (name: string, output: string): Observation => ({ name, ok: true, output });
 const fail = (name: string, output: string, errorCode = "E_TOOL"): Observation => ({
   name,
@@ -76,6 +78,13 @@ export class WorkspaceTools implements ToolPort {
         );
       case "ls":
         return this.list(intent.name, rawPath);
+      case "grep":
+        return this.grep(
+          intent.name,
+          String(intent.arguments["pattern"] ?? ""),
+          rawPath || ".",
+          typeof intent.arguments["maxResults"] === "number" ? (intent.arguments["maxResults"] as number) : 60,
+        );
       case "bash": {
         const command = typeof intent.arguments["command"] === "string" ? intent.arguments["command"] : "";
         if (!command) return fail(intent.name, "bash requires a command");
@@ -138,6 +147,64 @@ export class WorkspaceTools implements ToolPort {
     const next = `${current.slice(0, at)}${newText}${current.slice(at + oldText.length)}`;
     await writeFile(resolved.absolute, next, "utf8");
     return ok(name, `edited ${resolved.relative}: replaced ${oldText.length} chars with ${newText.length}`);
+  }
+
+  /**
+   * Content search. This is the working tool for "where is this used": the repo
+   * map finds a symbol, grep finds the call site. Results are bounded so a broad
+   * pattern cannot flood the context.
+   */
+  private async grep(name: string, pattern: string, path: string, maxResults: number): Promise<Observation> {
+    if (!pattern) return fail(name, "grep requires a pattern", "E_ARGS");
+    const resolved = this.resolveInside(path);
+    if (!resolved.ok) return fail(name, resolved.reason, "E_PATH");
+
+    let matcher: RegExp;
+    try {
+      matcher = new RegExp(pattern, "i");
+    } catch {
+      return fail(name, `invalid pattern: ${pattern}`, "E_ARGS");
+    }
+
+    const results: string[] = [];
+    const walk = async (dir: string): Promise<void> => {
+      if (results.length >= maxResults) return;
+      let entries: Array<{ name: string; isDirectory(): boolean }> = [];
+      try {
+        entries = await readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (results.length >= maxResults) return;
+        if (entry.isDirectory()) {
+          if (["node_modules", ".git", "dist", ".agent", "coverage"].includes(entry.name)) continue;
+          await walk(join(dir, entry.name));
+          continue;
+        }
+        if (!SOURCES.some((extension) => entry.name.endsWith(extension))) continue;
+        const full = join(dir, entry.name);
+        try {
+          const info = await stat(full);
+          if (info.size > 400_000) continue;
+          const text = await readFile(full, "utf8");
+          const lines = text.split(String.fromCharCode(10));
+          for (let i = 0; i < lines.length && results.length < maxResults; i++) {
+            const line = lines[i] ?? "";
+            if (matcher.test(line)) {
+              results.push(`${relative(this.root, full).split(String.fromCharCode(92)).join("/")}:${i + 1}: ${line.trim().slice(0, 200)}`);
+            }
+          }
+        } catch {
+          continue;
+        }
+      }
+    };
+
+    await walk(resolved.absolute);
+    if (results.length === 0) return ok(name, `no matches for ${pattern}`);
+    const summary = `${results.length}${results.length >= maxResults ? "+" : ""} match(es):`;
+    return ok(name, [summary, ...results].join(String.fromCharCode(10)));
   }
 
   private async list(name: string, path: string): Promise<Observation> {
