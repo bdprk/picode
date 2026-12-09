@@ -1,0 +1,92 @@
+/**
+ * Real-model entry point.
+ *
+ * Usage:
+ *   PI_PROVIDER=anthropic PI_MODEL=claude-sonnet-4-5 ANTHROPIC_API_KEY=... \
+ *     npx tsx src/main.ts "fix the failing test" [--cwd <dir>]
+ *
+ * Exits 0 only when the run reached `complete`. A parked or failed run exits 1
+ * and prints the handoff, because an unattended command must be scriptable.
+ */
+
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { buildRealModelSession, hasRealModel, resolveModel } from "./app/real-model.js";
+
+interface Args {
+  prompt: string;
+  cwd: string;
+  maxToolCalls?: number;
+  timeoutMs?: number;
+}
+
+export function parseArgs(argv: readonly string[]): Args {
+  const positional: string[] = [];
+  let cwd = process.cwd();
+  let maxToolCalls: number | undefined;
+  let timeoutMs: number | undefined;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--cwd") {
+      cwd = resolve(argv[++i] ?? ".");
+    } else if (arg === "--max-tool-calls") {
+      const value = Number(argv[++i]);
+      if (Number.isFinite(value)) maxToolCalls = value;
+    } else if (arg === "--timeout-ms") {
+      const value = Number(argv[++i]);
+      if (Number.isFinite(value)) timeoutMs = value;
+    } else if (arg !== undefined) {
+      positional.push(arg);
+    }
+  }
+
+  const prompt = positional.join(" ").trim();
+  if (!prompt) {
+    throw new Error('usage: npx tsx src/main.ts "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]');
+  }
+  return { prompt, cwd, ...(maxToolCalls !== undefined ? { maxToolCalls } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) };
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
+
+  if (!hasRealModel()) {
+    console.error(
+      "No provider key found. Set PI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or DEEPSEEK_API_KEY.\n" +
+        "Without a key you can still run: npm run demo:pi",
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  const chosen = resolveModel();
+  console.log(`model: ${chosen.provider}/${chosen.modelId}`);
+  console.log(`cwd:   ${args.cwd}\n`);
+
+  const { session } = await buildRealModelSession({
+    cwd: args.cwd,
+    provider: chosen.provider,
+    modelId: chosen.modelId,
+    ...(args.maxToolCalls !== undefined ? { maxToolCalls: args.maxToolCalls } : {}),
+    ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+  });
+
+  const outcome = await session.prompt(args.prompt);
+  console.log(session.handoff());
+  console.log("\n--- outcome ---");
+  console.log(JSON.stringify(outcome, null, 2));
+
+  process.exitCode = outcome.status === "complete" ? 0 : 1;
+}
+
+// Only run when executed directly; importing this module (tests) must not start
+// a session or set an exit code.
+const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
+if (import.meta.url === entry) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

@@ -13,7 +13,8 @@
     "cli": "tsx src/cli.ts",
     "demo:repo": "tsx src/demo-repo.ts",
     "demo:pi": "tsx src/demo-pi.ts",
-    "verify": "npm run typecheck && npm test && npm run demo:pi"
+    "verify": "npm run typecheck && npm test && npm run demo:pi",
+    "agent": "tsx src/main.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

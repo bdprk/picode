@@ -51,6 +51,8 @@ export interface RealModelConfig {
   skillsDir?: string;
   policy?: CompactionPolicy;
   maxIterations?: number;
+  maxToolCalls?: number;
+  timeoutMs?: number;
 }
 
 export interface RealModelSession {
@@ -137,6 +139,9 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     clock: Date.now,
     guards: defaultGuards(),
     preToolGuards: defaultPreToolGuards(),
+    ...(config.maxIterations !== undefined ? { maxIterations: config.maxIterations } : {}),
+    ...(config.maxToolCalls !== undefined ? { maxToolCalls: config.maxToolCalls } : {}),
+    ...(config.timeoutMs !== undefined ? { timeoutMs: config.timeoutMs } : {}),
     // A reviewer with its own context: it reads the diff, not the author's story.
     reviewer: new PiReviewer({
       root: config.cwd,
