@@ -235,3 +235,10 @@ So the summary layer is exercised by unit tests and by real precompute output,
 while the full replay of a *committed* compaction is still to be captured.
 The other three layers (decisions, tool observations with handler events,
 command results) are verified live end to end.
+
+A second attempt at 14K also completed without a commit (2/2 acceptance, 19
+turns): a 28 KB spec read is about 7K tokens, and usable was 7K — it fits
+under the trigger. Forcing a committed compaction needs a window below the size
+of the read (12K or less); at that size this rotating model took 40+ turns or
+hit the wall clock in three attempts. So the compacting-golden capture is a
+recorded next step, not a claimed result.
