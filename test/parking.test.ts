@@ -90,10 +90,10 @@ test("stale turns with a contract but no passing acceptance park the run", () =>
       },
     },
   ];
-  for (let i = 2; i <= DEFAULT_PARK_POLICY.staleTurns + 3; i++) {
+  for (let i = 2; i <= 10; i++) {
     events.push({ ...seq(i), type: "tool_started", toolCallId: `t${i}`, name: "bash", input: { command: "npm test" } });
   }
-  const decision = decideParking(events);
+  const decision = decideParking(events, { ...DEFAULT_PARK_POLICY, staleTurns: 2 });
   assert.equal(decision.park, true);
   assert.equal(decision.reason, "no_progress");
 });

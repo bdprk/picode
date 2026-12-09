@@ -49,7 +49,7 @@ export interface ParkPolicy {
 
 export const DEFAULT_PARK_POLICY: ParkPolicy = {
   failureAllowance: 2,
-  staleTurns: 6,
+  staleTurns: 10,
   reviewAttempts: 3,
 };
 
@@ -103,7 +103,10 @@ export function decideParking(
 
   const lastPass = findLastPassingAcceptance(events);
   const turnsSince = countTurnsAfter(events, lastPass);
-  if (turnsSince >= policy.staleTurns) {
+  // Before any edit the agent may still be exploring. That is not a stall; give
+  // it a longer leash than a fix that has already been attempted.
+  const allowance = lastEdit === 0 ? policy.staleTurns * 3 : policy.staleTurns;
+  if (turnsSince >= allowance) {
     return {
       park: true,
       reason: "no_progress",
