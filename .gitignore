@@ -8,3 +8,5 @@ coverage/
 upload-list.json
 
 *.tgz
+
+*.tmp.ts
