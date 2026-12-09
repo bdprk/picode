@@ -159,7 +159,17 @@ async function main(): Promise<void> {
     });
   }
 
-  const outcome = await session.prompt(args.prompt);
+  let outcome;
+  try {
+    outcome = await session.prompt(args.prompt);
+  } catch (error) {
+    // The loop records run_failed before rethrowing; the handoff is still the
+    // only artifact a person reads, so print it even on an infrastructure fault.
+    console.error(error instanceof Error ? error.message : error);
+    console.log(session.handoff());
+    process.exitCode = 1;
+    return;
+  }
   console.log(session.handoff());
   console.log("\n--- outcome ---");
   console.log(JSON.stringify(outcome, null, 2));
