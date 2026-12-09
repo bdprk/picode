@@ -1,0 +1,6 @@
+# The package ships its own compiled dist; nothing else is needed at install time.
+test/
+docs/
+src/
+tsconfig*.json
+*.ts

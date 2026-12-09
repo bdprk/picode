@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * Real-model entry point.
  *
