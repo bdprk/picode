@@ -249,3 +249,12 @@ and review layers are covered by unit and integration tests (a recorded
 compaction replays to the same checkpoint with zero summarizer calls). A single
 transcript that commits a compaction AND carries review verdicts is still to
 be captured - a recorded next step, not a claimed result.
+
+## Correction: the golden replay is not green after the review layer
+
+The sections above record what happened when they happened. After the review
+verdicts became a recorded layer, a fresh recording (19 decisions) replayed
+15 of 19 model calls and then missed; the shipped example and the CI replay
+step were removed rather than shipping a misleading fixture. The five layers,
+their unit/integration tests, and the strict miss behaviour remain. Closing
+this determinism gap is the next step for the golden work.

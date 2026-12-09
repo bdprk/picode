@@ -42,8 +42,10 @@ prompt construction and the evaluator comparable across harness changes.
 
 ## Consequences
 
-- CI can run a real-provider transcript with no network, no key, and no shell:
-  `npm run replay:golden` (verified: complete 1/1, 8 turns).
+- Every layer is covered by unit or integration tests; a recorded compaction
+  replays to the same checkpoint with zero summarizer calls.
+- A full real transcript replay is not yet green: recordings made after the
+  review layer was added missed on a late model call. CI does not gate on it.
 - A golden breaks when the prompt, tool schemas, or assembly changes. That
   failure is the regression signal; re-record with `--record` and commit the
   three files.

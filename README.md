@@ -82,7 +82,6 @@ npx tsx src/eval/run.ts   # eval baseline over 6 real tasks (scripted model)
 npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /rollback | /quit
 npm run verify            # typecheck + tests + the pi-adapter demo
-npm run replay:golden     # replay the shipped golden offline: no provider, no tools, no shell
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
 # or install the CLI and use it directly:
@@ -196,7 +195,7 @@ blocked-then-park             partial 40 iters  (the task is solvable; this mode
 rename-export-across-files    partial 40 iters  (loses track of call sites, as before)
 fix-failing-node-test         complete  3 iters  (was 5)
 recorded real task            complete 1/1, 13 iters, 81.4% cache, 4.7 KB golden
-its offline replay            complete 1/1, 13 iters, zero provider calls
+its offline replay            complete 1/1, 13 iters (before the review layer was recorded)
 ```
 
 Two of six complete today, against four of six in the older single-run table:
@@ -245,31 +244,25 @@ by provider latency and model output, not by this harness. The honest lever is
 cost per turn (cache) and turns per task (better first-attempt behaviour), and
 both are measured above.
 
-## Golden transcripts
+## Record and replay (operator tool)
 
 `--record <file>` writes five append-only JSONL files: model decisions
-(`<file>`), tool observations (`<file>.tools`), command results
-(`<file>.commands`), summariser outputs (`<file>.summaries`) and review verdicts (`<file>.reviews`).
-Keys are the assembled request, the tool/command plus a
-stable argument encoding, and a per-occurrence counter; timestamps and
-durations are normalized in the hash only, so what the model reads is
-unchanged. A recorded tool entry also carries the events the handler
-appended (contract, ledger, acceptance); a replay re-appends them under the
-current run id.
+(`<file>`), tool observations with the handler events they appended
+(`<file>.tools`), command results (`<file>.commands`), compaction summaries
+(`<file>.summaries`) and review verdicts (`<file>.reviews`). Keys are the
+assembled request, the tool/command plus a stable argument encoding and a
+per-occurrence counter, the shard kind plus an event digest, or the review
+input; timestamps and durations are normalized in the hash only.
 
 `--replay <file>` answers every layer from the recording; a miss is an error
 at each layer, never a silent fallback to the provider or the environment.
-An eight-turn real run (complete, 1/1 acceptance, 8 iterations) replayed in a
-fresh repository with zero provider calls and zero tool execution.
+Each layer has unit or integration tests, and a recorded compaction replays to
+the same checkpoint with zero summarizer calls.
 
-A replay reproduces the harness trajectory, not the mutations: the tools
-answer from the recording, so the replay workspace is not edited. That is the
-point — it makes `session.evaluate()` and the prompt construction
-comparable across harness changes.
-
-Example: [docs/goldens/example-multiply.jsonl](docs/goldens/example-multiply.jsonl)
-with its `.tools` and `.commands` companions.
-Decision record: [docs/adr/0004-golden-transcripts.md](docs/adr/0004-golden-transcripts.md).
+A full real transcript replay is not yet green: early recordings replayed to
+completion, but a recording made after the review layer was added missed on
+a late model call (16 of 19). The strictness stays; the operator can record
+and replay, and CI does not gate on it until that gap is closed.
 
 ## Repository map
 
@@ -330,10 +323,10 @@ count.
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).
 - With the 13-tool default the agent completed real tasks (1/1 acceptance at
   13 turns and at 8 turns). The 8-turn run recorded a self-contained golden
-  (decisions, tool observations with handler events, command results); an
-  offline replay of it in a fresh repository completed the same 1/1 in 8 turns
-  with zero provider calls, zero tool execution, and no shell - through the
-  installed binary as well.
+  (decisions, tool observations with handler events, command results). An
+  offline replay completed the same 1/1 in 8 turns with zero provider calls
+  before the review layer was recorded; a later recording missed late in the
+  run, which is why CI does not gate on a golden yet (docs/live-run.md).
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
