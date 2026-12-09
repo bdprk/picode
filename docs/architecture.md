@@ -17,6 +17,7 @@ convention:
 
 - `core/**` imports no `runtime/`, no `adapters/`, no `node:` builtins
 - `runtime/**` imports no `adapters/`; it depends only on its own `ports.ts`
+- `core/expect.ts` is pure: path existence is injected by the adapter
 - `adapters/**` never cross-import each other
 
 ## Why core must be node-free
@@ -35,6 +36,13 @@ answer. Effects live behind ports; policies are functions.
 | `core/compaction/view.ts` | Sandwich assembly, middle-band fitting, truncation |
 | `core/compaction/ledger.ts` | Machine-extracted facts (files, errors, constraints, SHAs) |
 | `core/acceptance.ts` | Contract model + validation |
+| `core/acceptance-integrity.ts` | Sealing, red-first evidence, tamper detection |
+| `core/expect.ts` | Interpreted acceptance expectations (exit/output/file) |
+| `core/parking.ts` | When an unattended run may stop trying |
+| `core/metrics.ts` | Degradation counters from the log |
+| `core/cache-audit.ts` | Miss attribution: model switch, swap, TTL, new content |
+| `core/repo-map.ts` | Symbol/import index extraction (pure) |
+| `core/test-selection.ts` | Targeted tests from the import graph |
 | `core/task-ledger.ts` | Subtask model + projection from events |
 | `core/guard.ts` | Pre-tool refusals and completion gates |
 | `core/safety.ts` | Tool allowlist, destructive-command denylist |
@@ -45,6 +53,7 @@ answer. Effects live behind ports; policies are functions.
 | `runtime/context-builder.ts` | Assemble one turn's input |
 | `runtime/tool-router.ts` | Dispatch by name only |
 | `runtime/handlers.ts` | One handler per tool domain |
+| `runtime/handlers.ts (RepoMapHandler, TestPlanHandler)` | On-demand repository index and test plan |
 | `runtime/loop.ts` | Orchestration: model → gates → tool → measure |
 | `runtime/session.ts` | Multi-prompt conversation over one log |
 | `app/compose.ts` | Wiring: real fs + real process, or in-memory for tests |
