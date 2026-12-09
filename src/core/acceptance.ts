@@ -85,3 +85,18 @@ export function latestContract(events: readonly AgentEvent[]): AcceptanceContrac
 export function hasContract(events: readonly AgentEvent[]): boolean {
   return events.some((event) => event.type === "contract_recorded");
 }
+
+/**
+ * Seq of the latest contract seal. The log is append-only and per repository,
+ * so a new run sees earlier runs' events; acceptance evidence is valid only if
+ * it was recorded *after* the current seal.
+ */
+export function latestSealSeq(events: readonly AgentEvent[]): number {
+  let seq = 0;
+  for (const event of events) {
+    if (event.type === "contract_recorded" || event.type === "contract_revised") {
+      seq = Math.max(seq, event.seq);
+    }
+  }
+  return seq;
+}

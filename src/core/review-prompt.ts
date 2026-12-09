@@ -12,7 +12,7 @@
  * Nothing the agent wrote about itself is included.
  */
 
-import { latestContract } from "./acceptance.js";
+import { latestContract, latestSealSeq } from "./acceptance.js";
 import type { SealedContract } from "./acceptance-integrity.js";
 import type { AgentEvent } from "./events.js";
 
@@ -36,10 +36,11 @@ export function buildReviewMaterial(events: readonly AgentEvent[], diff: string)
   }
 
   const contract = latestContract(events) as SealedContract | null;
+  const sealSeq = latestSealSeq(events);
 
   let acceptance: ReviewMaterial["acceptance"] = [];
   for (const event of events) {
-    if (event.type === "acceptance_checked") {
+    if (event.type === "acceptance_checked" && event.seq > sealSeq) {
       acceptance = event.results.map((result) => ({ id: result.id, ok: result.ok, output: result.output }));
     }
   }
@@ -119,25 +120,42 @@ export function renderReviewPrompt(material: ReviewMaterial): string {
 /**
  * Parse the reviewer's answer. A malformed answer is treated as a refusal:
  * silence must never be read as approval.
+ *
+ * Primary format is JSON. Models that answer in prose are still honoured when
+ * the intent is unambiguous ("approve"/"approved"/"lgtm" vs "reject"/"refuse"),
+ * because failing to parse a clear prose verdict is a harness bug, not the
+ * reviewer's fault.
  */
 export function parseReviewAnswer(text: string): { approved: boolean; issues: string[]; unavailable?: boolean } {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start === -1 || end <= start) {
-    // No verdict at all is a protocol failure, not a considered refusal.
-    return { approved: false, unavailable: true, issues: ["reviewer returned no parseable verdict"] };
-  }
-  try {
-    const parsed = JSON.parse(text.slice(start, end + 1)) as { approved?: unknown; issues?: unknown };
-    const approved = parsed.approved === true;
-    const issues = Array.isArray(parsed.issues)
-      ? parsed.issues.filter((issue): issue is string => typeof issue === "string")
-      : [];
-    if (!approved && issues.length === 0) {
-      return { approved: false, issues: ["reviewer refused without stating an issue"] };
+  if (start !== -1 && end > start) {
+    try {
+      const parsed = JSON.parse(text.slice(start, end + 1)) as { approved?: unknown; issues?: unknown };
+      const approved = parsed.approved === true;
+      const issues = Array.isArray(parsed.issues)
+        ? parsed.issues.filter((issue): issue is string => typeof issue === "string")
+        : [];
+      if (!approved && issues.length === 0) {
+        return { approved: false, issues: ["reviewer refused without stating an issue"] };
+      }
+      return { approved, issues };
+    } catch {
+      // Fall through to prose parsing below.
     }
-    return { approved, issues };
-  } catch {
-    return { approved: false, unavailable: true, issues: ["reviewer verdict was not valid JSON"] };
   }
+
+  const lower = text.toLowerCase();
+  // Negation wins: strip "not approved" / "not approve" before matching.
+  const stripped = lower.replace(/\bnot (?:approve|approved|approval)\b/g, "no verdict");
+  const rejects = /\b(reject(?:ing|ed)?|refuse(?:d)?|no verdict|does not pass|no, |nitpick|blocking)\b/.test(stripped);
+  const approves = /\b(approve|approved|lgtm|ship it|looks good|yes, approve)\b/.test(stripped);
+  if (rejects && !approves) {
+    return { approved: false, issues: ["reviewer rejected in prose"] };
+  }
+  if (approves) {
+    return { approved: true, issues: [] };
+  }
+  // No verdict at all is a protocol failure, not a considered refusal.
+  return { approved: false, unavailable: true, issues: ["reviewer returned no parseable verdict"] };
 }

@@ -4,7 +4,7 @@
  */
 
 import type { AgentEvent } from "./events.js";
-import { hasContract, latestContract } from "./acceptance.js";
+import { hasContract, latestContract, latestSealSeq } from "./acceptance.js";
 import { auditContract, redFirstEvidence, type SealedContract } from "./acceptance-integrity.js";
 import { checkCommand, checkToolName } from "./safety.js";
 import { decideParking, type ParkPolicy } from "./parking.js";
@@ -190,10 +190,21 @@ export function requireAcceptancePass(events: readonly AgentEvent[]): GuardViola
     }
   }
 
+  // The log is shared across runs in one repository. Acceptance recorded under
+  // an earlier seal says nothing about the current contract.
+  const sealSeq = latestSealSeq(events);
+
   if (!lastCheck) {
     return {
       code: "acceptance_not_run",
       message: "An acceptance contract exists but its checks were never run. Call acceptance_run.",
+    };
+  }
+
+  if (lastCheck.seq < sealSeq) {
+    return {
+      code: "acceptance_stale",
+      message: "The contract was sealed after the last acceptance run. Call acceptance_run on the current contract.",
     };
   }
 

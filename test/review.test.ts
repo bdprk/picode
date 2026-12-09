@@ -85,7 +85,7 @@ test("review prompt requires the diff", () => {
 });
 
 test("a malformed verdict is a refusal, never an approval", () => {
-  assert.equal(parseReviewAnswer("looks good to me").approved, false);
+  assert.equal(parseReviewAnswer("no json here").approved, false);
   assert.equal(parseReviewAnswer("").approved, false);
   assert.equal(parseReviewAnswer("{not json}").approved, false);
 });
@@ -93,6 +93,13 @@ test("a malformed verdict is a refusal, never an approval", () => {
 test("a malformed verdict is reported as unavailable, not as a rejected change", () => {
   assert.equal(parseReviewAnswer("no json here").unavailable, true);
   assert.equal(parseReviewAnswer('{"approved": false, "issues": ["real problem"]}').unavailable, undefined);
+});
+
+test("an unambiguous prose verdict is honoured", () => {
+  assert.equal(parseReviewAnswer("LGTM, ship it").approved, true);
+  assert.equal(parseReviewAnswer("I approve this change").approved, true);
+  assert.equal(parseReviewAnswer("Rejecting: the diff does not address the requirement").approved, false);
+  assert.equal(parseReviewAnswer("Not approved — tests were weakened").approved, false);
 });
 
 test("a refusal without issues still yields an issue", () => {

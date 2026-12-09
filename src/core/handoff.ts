@@ -3,7 +3,7 @@
  * reads: what was done, what was proven, what was assumed, what is risky.
  */
 
-import { latestContract } from "./acceptance.js";
+import { latestContract, latestSealSeq } from "./acceptance.js";
 import type { AgentEvent } from "./events.js";
 import { latestLedger } from "./task-ledger.js";
 import { measureDegradation, renderMetrics } from "./metrics.js";
@@ -16,10 +16,16 @@ export function buildHandoff(
 ): string {
   const contract = latestContract(events);
   const ledger = latestLedger(events);
-  const completion = [...events].reverse().find((event) => event.type === "run_completed");
-  const failure = [...events].reverse().find((event) => event.type === "run_failed");
-  const checks = [...events].reverse().find((event) => event.type === "acceptance_checked");
-  const compactions = events.filter((event) => event.type === "compaction_committed").length;
+  // The log is per repository and append-only: this report is about the latest
+  // run only, so everything terminal is scoped from the last `run_started`.
+  const lastStart = [...events].reverse().find((event) => event.type === "run_started");
+  const runSeq = lastStart?.seq ?? 0;
+  const scoped = events.filter((event) => event.seq >= runSeq);
+  const completion = [...scoped].reverse().find((event) => event.type === "run_completed");
+  const failure = [...scoped].reverse().find((event) => event.type === "run_failed");
+  const sealSeq = latestSealSeq(events);
+  const checks = [...scoped].reverse().find((event) => event.type === "acceptance_checked" && event.seq > sealSeq);
+  const compactions = scoped.filter((event) => event.type === "compaction_committed").length;
 
   const lines: string[] = ["# Handoff"];
 
@@ -77,7 +83,7 @@ export function buildHandoff(
     lines.push("", `Rollbacks: ${rollbacks.length} (last ${rollbacks[rollbacks.length - 1]?.sha.slice(0, 8)})`);
   }
 
-  const parked = [...events].reverse().find((event) => event.type === "run_parked");
+  const parked = [...scoped].reverse().find((event) => event.type === "run_parked");
   if (parked?.type === "run_parked") {
     lines.push("", `Parked: ${parked.reason}`);
     if (parked.detail) lines.push(`- ${parked.detail}`);

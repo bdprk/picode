@@ -5,12 +5,26 @@ import type {
   CommandPolicy,
   CommandResult,
   CommandRunner,
+  LessonsStore,
   MemoryStore,
   ProjectMapSource,
   SidecarStore,
   SkillSource,
 } from "../../runtime/ports.js";
+import type { Lesson } from "../../core/lessons.js";
 import type { SkillMeta } from "../../core/skills.js";
+
+export class InMemoryLessonsStore implements LessonsStore {
+  private lessons: Lesson[] = [];
+
+  async load(): Promise<Lesson[]> {
+    return [...this.lessons];
+  }
+
+  async save(lessons: Lesson[]): Promise<void> {
+    this.lessons = [...lessons];
+  }
+}
 
 export class InMemoryMemoryStore implements MemoryStore {
   private state: MemoryState = emptyMemory();

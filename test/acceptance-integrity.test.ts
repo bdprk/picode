@@ -67,6 +67,19 @@ test("declaring red-first not applicable requires a written reason", () => {
   assert.equal(auditContract([contractEvent(1, noReason)]).ok, false);
 });
 
+test("acceptance recorded before a new seal does not satisfy the new contract", () => {
+  // The log is per repository: a fresh run re-seals the contract. A green
+  // result recorded under the previous seal must not leak into the new one.
+  const sealed = sealContract({ requirement: "fix it", criteria });
+  const events: AgentEvent[] = [
+    contractEvent(1, sealed),
+    checkEvent(2, true),
+    contractEvent(3, sealed),
+  ];
+  const verdict = requireAcceptancePass(events);
+  assert.equal(verdict?.code, "acceptance_stale");
+});
+
 test("red-first requires the first acceptance run to fail", () => {
   const sealed = sealContract({ requirement: "fix it", criteria });
   const passedFirst = redFirstEvidence([contractEvent(1, sealed), checkEvent(2, true)]);

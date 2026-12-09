@@ -129,6 +129,8 @@ export interface CompactionPort {
 
 export type Clock = () => number;
 
+export type LessonsStore = import("../core/lessons.js").LessonsStore;
+
 export interface CheckpointRecord {
   sha: string;
   kind: "wip" | "green";

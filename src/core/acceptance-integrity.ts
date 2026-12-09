@@ -117,14 +117,18 @@ export function auditContract(events: readonly AgentEvent[]): ContractAudit {
 export function redFirstEvidence(events: readonly AgentEvent[]): { ok: boolean; detail: string } {
   const recorded = [...events].reverse().find((event) => event.type === "contract_recorded");
   const contract = recorded?.type === "contract_recorded" ? (recorded.contract as SealedContract) : null;
-  if (!contract) return { ok: false, detail: "no contract" };
+  if (!contract || !recorded) return { ok: false, detail: "no contract" };
   if (contract.initialExpectation === "na") {
     return { ok: true, detail: `red-first waived: ${contract.expectationReason ?? "(no reason)"}` };
   }
 
+  // The log is shared across runs in one repository: only evidence recorded
+  // after the latest seal belongs to the current contract.
+  const sealSeq = recorded.type === "contract_recorded" ? recorded.seq : 0;
+
   // The runtime records the contract's own checks at seal time, before any
   // edit. That baseline is stronger than trusting the model to run red first.
-  const baseline = events.find((event) => event.type === "baseline_checked");
+  const baseline = events.find((event) => event.type === "baseline_checked" && event.seq > sealSeq);
   if (baseline?.type === "baseline_checked") {
     const anyFailed = baseline.results.some((result) => !result.ok);
     return anyFailed
@@ -132,7 +136,7 @@ export function redFirstEvidence(events: readonly AgentEvent[]): { ok: boolean; 
       : { ok: false, detail: "baseline passed before any edit; the checks may not test anything" };
   }
 
-  const firstRun = events.find((event) => event.type === "acceptance_checked");
+  const firstRun = events.find((event) => event.type === "acceptance_checked" && event.seq > sealSeq);
   if (!firstRun || firstRun.type !== "acceptance_checked") {
     return { ok: false, detail: "acceptance never ran" };
   }
