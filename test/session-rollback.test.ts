@@ -22,6 +22,11 @@ test("a session can roll back to its last green checkpoint", async () => {
 
   assert.equal(await h.session.rollback(), true);
   assert.equal(checkpoints.rolledBack, 1);
+
+  const events = h.log.all().filter((event) => event.type === "rollback_performed");
+  assert.equal(events.length, 1);
+  assert.equal(events[0]?.sha, "abc");
+  assert.ok(h.session.handoff().includes("Rollbacks: 1"));
 });
 
 test("rollback without a checkpoint port reports false", async () => {

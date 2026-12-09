@@ -65,6 +65,11 @@ export function buildHandoff(
     if (ledger.lastGreenCommit) lines.push(`Last green commit: ${ledger.lastGreenCommit}`);
   }
 
+  const rollbacks = events.filter((event) => event.type === "rollback_performed");
+  if (rollbacks.length > 0) {
+    lines.push("", `Rollbacks: ${rollbacks.length} (last ${rollbacks[rollbacks.length - 1]?.sha.slice(0, 8)})`);
+  }
+
   const parked = [...events].reverse().find((event) => event.type === "run_parked");
   if (parked?.type === "run_parked") {
     lines.push("", `Parked: ${parked.reason}`);

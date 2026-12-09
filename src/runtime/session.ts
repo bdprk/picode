@@ -141,7 +141,20 @@ export class AgentSession {
   /** Restore the last green checkpoint. Returns false when none exists. */
   async rollback(): Promise<boolean> {
     if (this.busy) throw new Error("session_busy: cannot roll back while a run is executing");
-    return this.options.checkpoints?.rollbackToGreen() ?? false;
+    const green = [...(this.options.checkpoints?.history() ?? [])]
+      .reverse()
+      .find((record) => record.kind === "green");
+    const restored = await this.options.checkpoints?.rollbackToGreen();
+    if (restored) {
+      // A rollback changes the tree; it must be visible in the audit log.
+      await this.options.log.append({
+        type: "rollback_performed",
+        runId: this.options.runId,
+        ts: (this.options.clock ?? Date.now)(),
+        sha: green?.sha ?? "",
+      });
+    }
+    return restored ?? false;
   }
 
   /** Cache hit rate plus the cause of every miss that occurred. */

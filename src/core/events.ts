@@ -59,7 +59,8 @@ export type AgentEvent =
     })
   | (EventBase & { type: "context_view_swapped"; frozenUpTo: number; tokensBefore: number })
   | (EventBase & { type: "run_completed"; status: "complete" | "partial"; result: string })
-  | (EventBase & { type: "run_failed"; code: string; message: string });
+  | (EventBase & { type: "run_failed"; code: string; message: string })
+  | (EventBase & { type: "rollback_performed"; sha: string });
 
 export type EventType = AgentEvent["type"];
 
