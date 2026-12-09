@@ -264,7 +264,9 @@ Keys that hash raw events also strip `toolCallId`: it embeds the random
 session id, and was the last thing that made a reviewer miss on replay.
 After that fix a nine-turn real transcript replayed to the same `complete`
 1/1 in the same nine turns, with zero provider calls and zero tool or shell
-execution. CI replays the shipped example on every push; a compacting transcript
+execution. CI replays the shipped example on every push; a one-phrase change
+to the prompt fails it at call 1 with `replay_miss`, so the gate is not vacuous.
+A compacting transcript
 remains the one case still to capture.
 
 ## Repository map

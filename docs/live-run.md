@@ -305,3 +305,6 @@ Seven real attempts now. A committed compaction has been observed once (34K wind
 three specs; frozenUpTo 15, tokensBefore 15672) but that recording predates the
 review layer. A compacting transcript that also replays remains open; the
 summary and review layers are covered by unit and integration tests.
+
+Negative check: adding a phrase to the task prompt makes the same golden fail at
+call 1 with `replay_miss`, so the CI gate is sensitive rather than vacuous.
