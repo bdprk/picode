@@ -1,0 +1,24 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # The shipped golden replays with no provider, no tool execution, no shell.
+      # A replay_miss here means prompt/tool/assembly changed: re-record and
+      # commit docs/goldens/example-multiply.jsonl{,.tools,.commands}.
+      - run: npm run replay:golden

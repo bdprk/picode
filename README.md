@@ -82,6 +82,7 @@ npx tsx src/eval/run.ts   # eval baseline over 6 real tasks (scripted model)
 npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /rollback | /quit
 npm run verify            # typecheck + tests + the pi-adapter demo
+npm run replay:golden     # replay the shipped golden offline: no provider, no tools, no shell
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
 # or install the CLI and use it directly:
