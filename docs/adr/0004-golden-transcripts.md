@@ -17,7 +17,7 @@ the assembler alters what a real run does.
 
 ## Decision
 
-Record a real run at three layers and answer all three from the recording:
+Record a real run at five layers and answer all five from the recording:
 
 | Layer | Recorded under a key of | File |
 |---|---|---|
