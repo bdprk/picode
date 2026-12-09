@@ -185,3 +185,7 @@ replay: fresh repository, --replay, zero provider calls
 The replay proves the harness itself is deterministic for this task: the
 recorded decisions, applied to an identically seeded repository, reproduce the
 outcome. The example is checked in at docs/goldens/example-multiply.jsonl.
+
+The same golden replayed through the **installed global binary** (`picode
+--replay`, the `dist/` build rather than the source), in another fresh
+repository: complete, 1/1 acceptance, 13 iterations, still no provider call.
