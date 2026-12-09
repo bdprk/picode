@@ -330,8 +330,10 @@ count.
 
 ## Next steps
 
-1. Run the real-model path with a provider key; record golden transcripts and a
-   behavioural eval baseline on 5–10 real long tasks.
-2. Symbol-aware editing (replace by symbol, not by raw text) on top of the repo
-   map, and a tree-sitter extractor for accurate multi-language indexing.
+1. Capture real-provider request/response transcripts as goldens and replay
+   them through the adapter in CI; keep the six-task baseline as a meanwhile
+   yardstick.
+2. A tree-sitter extractor for accurate multi-language indexing: symbol-aware
+   editing is regex/brace based today, which is exact for the supported forms
+   and blind beyond them.
 3. Multi-provider cost/latency comparison on the same eval corpus.
