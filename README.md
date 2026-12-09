@@ -72,7 +72,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 355 tests
+npm test                  # 356 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -247,9 +247,9 @@ both are measured above.
 
 ## Golden transcripts
 
-`--record <file>` writes three append-only JSONL files: model decisions
-(`<file>`), tool observations (`<file>.tools`) and command results
-(`<file>.commands`). Keys are the assembled request, the tool/command plus a
+`--record <file>` writes four append-only JSONL files: model decisions
+(`<file>`), tool observations (`<file>.tools`), command results
+(`<file>.commands`) and summariser outputs (`<file>.summaries`).
 stable argument encoding, and a per-occurrence counter; timestamps and
 durations are normalized in the hash only, so what the model reads is
 unchanged. A recorded tool entry also carries the events the handler
@@ -323,7 +323,7 @@ count.
 
 ## Status
 
-- 355 tests pass; `tsc --noEmit` clean.
+- 356 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help`; the installed binary
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).

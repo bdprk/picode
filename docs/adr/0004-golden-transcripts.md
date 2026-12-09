@@ -24,6 +24,7 @@ Record a real run at three layers and answer all three from the recording:
 | model decisions | SHA-256 of the assembled messages (timestamps/durations normalized in the hash) | `<golden>` |
 | tool observations | tool name + stable argument encoding + per-occurrence counter | `<golden>.tools` |
 | command results | command + per-occurrence counter | `<golden>.commands` |
+| compaction summaries | shard kind + event digest (seq/ts/runId/durationMs stripped) + input | `<golden>.summaries` |
 
 A tool entry also stores the events the handler appended while executing the
 call (contract record, baseline, acceptance, ledger). A replay re-appends those
