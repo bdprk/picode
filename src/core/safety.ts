@@ -31,6 +31,7 @@ const ALLOWED_TOOLS = new Set([
   "skill_load",
   "history_search",
   "repo_map",
+  "test_plan",
   "history_recover",
   "memory_plan",
   "memory_task_add",

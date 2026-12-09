@@ -4,6 +4,7 @@
  * refused rather than followed.
  */
 
+import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -15,6 +16,20 @@ export interface WorkspaceToolsOptions {
   runner: CommandRunner;
   /** Refuse reads/writes above this many bytes to protect the context. */
   maxReadBytes?: number;
+}
+
+/** Workspace-scoped existence check, for acceptance `file exists` criteria. */
+export function workspacePathChecker(root: string): (rawPath: string) => { ok: boolean; detail: string } {
+  return (rawPath: string) => {
+    const absolute = isAbsolute(rawPath) ? resolve(rawPath) : resolve(root, rawPath);
+    const relativePath = relative(resolve(root), absolute);
+    if (relativePath.startsWith("..")) {
+      return { ok: false, detail: `escapes the workspace: ${rawPath}` };
+    }
+    return existsSync(absolute)
+      ? { ok: true, detail: `${rawPath} exists` }
+      : { ok: false, detail: `${rawPath} is missing` };
+  };
 }
 
 const ok = (name: string, output: string): Observation => ({ name, ok: true, output });

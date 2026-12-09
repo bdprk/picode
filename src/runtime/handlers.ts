@@ -17,6 +17,8 @@ import {
 import type { AgentEvent } from "../core/events.js";
 import { renderRange, searchEvents } from "../core/history.js";
 import { renderRepoMapQuery } from "../core/repo-map.js";
+import { renderTestPlan, selectTests } from "../core/test-selection.js";
+import { evaluateExpectation } from "../core/expect.js";
 import type { Observation, ToolIntent } from "../core/types.js";
 import type { Clock, CommandRunner, MemoryStore, RepoMapSource, RunLog, SkillSource } from "./ports.js";
 
@@ -51,7 +53,10 @@ function argString(intent: ToolIntent, key: string): string {
 export class ContractHandler implements ToolHandler {
   readonly names = ["contract_set", "contract_show", "contract_revise", "acceptance_run"] as const;
 
-  constructor(private readonly runner?: CommandRunner) {}
+  constructor(
+    private readonly runner?: CommandRunner,
+    private readonly options: { root?: string; pathExists?: (rawPath: string) => { ok: boolean; detail: string } } = {},
+  ) {}
 
   async handle(intent: ToolIntent, ctx: HandlerContext): Promise<Observation> {
     switch (intent.name) {
@@ -156,11 +161,19 @@ export class ContractHandler implements ToolHandler {
     const results: Array<{ id: string; check: string; ok: boolean; output: string }> = [];
     for (const criterion of contract.criteria) {
       const result = await this.runner.run(criterion.check, ctx.signal);
+      // The expectation is interpreted, not ignored: exit code alone can pass
+      // while the output says otherwise, or while the artifact is missing.
+      const verdict = evaluateExpectation(criterion.expect, {
+        exitCode: result.exitCode,
+        output: result.output,
+        ...(this.options.pathExists ? { pathExists: this.options.pathExists } : {}),
+      });
+      const ok = result.ok && verdict.ok;
       results.push({
         id: criterion.id,
         check: criterion.check,
-        ok: result.ok,
-        output: result.output.slice(0, 1_500),
+        ok,
+        output: `${verdict.detail}${result.output ? ` | ${result.output}` : ""}`.slice(0, 1_500),
       });
     }
 
@@ -309,6 +322,46 @@ export class RepoMapHandler implements ToolHandler {
     const refresh = intent.arguments["refresh"] === true;
     const map = await this.source.get(refresh);
     return ok(intent.name, renderRepoMapQuery(map, query));
+  }
+}
+
+// ---------------------------------------------------------------- test plan
+
+/**
+ * Which tests can observe the current change. Derived from the event log (the
+ * files actually edited) plus the repo map's import graph. The full suite still
+ * gates completion; this only shortens the inner loop.
+ */
+export class TestPlanHandler implements ToolHandler {
+  readonly names = ["test_plan"] as const;
+
+  constructor(private readonly source?: RepoMapSource) {}
+
+  async handle(intent: ToolIntent, ctx: HandlerContext): Promise<Observation> {
+    if (!this.source) return fail(intent.name, "no repo map configured");
+
+    const changed = new Set<string>();
+    const calls = new Map<string, string>();
+    for (const event of ctx.events()) {
+      if (event.type !== "tool_started") continue;
+      const path = typeof event.input["path"] === "string" ? event.input["path"] : "";
+      if (path) calls.set(event.toolCallId, path);
+    }
+    for (const event of ctx.events()) {
+      if (event.type !== "tool_completed" || event.status !== "success") continue;
+      if (event.name !== "edit" && event.name !== "write") continue;
+      const path = calls.get(event.toolCallId);
+      if (path) changed.add(path);
+    }
+
+    if (changed.size === 0 && Array.isArray(intent.arguments["files"])) {
+      for (const file of intent.arguments["files"] as unknown[]) {
+        if (typeof file === "string") changed.add(file);
+      }
+    }
+
+    const map = await this.source.get();
+    return ok(intent.name, renderTestPlan(selectTests(map, [...changed])));
   }
 }
 

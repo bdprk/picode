@@ -22,7 +22,7 @@ import { FileMemoryStore } from "../adapters/fs/memory-store.js";
 import { FileProjectMapSource } from "../adapters/fs/project-map.js";
 import { FileRunLog } from "../adapters/fs/run-log.js";
 import { FileSidecarStore } from "../adapters/fs/sidecar-store.js";
-import { WorkspaceTools } from "../adapters/fs/tools.js";
+import { WorkspaceTools, workspacePathChecker } from "../adapters/fs/tools.js";
 import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
@@ -32,7 +32,7 @@ import { DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compac
 import { measureDegradation, renderMetrics } from "../core/metrics.js";
 import { checkCommand } from "../core/safety.js";
 import type { ModelInfo } from "../core/types.js";
-import { ContractHandler, HistoryHandler, MemoryHandler, RepoMapHandler, SkillHandler, TaskHandler } from "../runtime/handlers.js";
+import { ContractHandler, HistoryHandler, MemoryHandler, RepoMapHandler, SkillHandler, TaskHandler, TestPlanHandler } from "../runtime/handlers.js";
 import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { composeSession } from "../runtime/session.js";
 import { ToolRouter } from "../runtime/tool-router.js";
@@ -86,12 +86,13 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
   const router = new ToolRouter(
     { log, runId: task.id, clock: Date.now, inner: new WorkspaceTools({ root: repo, runner }) },
     [
-      new ContractHandler(runner),
+      new ContractHandler(runner, { root: repo, pathExists: workspacePathChecker(repo) }),
       new TaskHandler(),
       new MemoryHandler(memory),
       new SkillHandler(skills),
       new HistoryHandler(sidecar),
       new RepoMapHandler(new FileRepoMap(repo)),
+      new TestPlanHandler(new FileRepoMap(repo)),
     ],
   );
 

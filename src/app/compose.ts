@@ -16,7 +16,7 @@ import { FileRunLog } from "../adapters/fs/run-log.js";
 import { FileSidecarStore } from "../adapters/fs/sidecar-store.js";
 import { FileSkillSource } from "../adapters/fs/skill-source.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
-import { WorkspaceTools } from "../adapters/fs/tools.js";
+import { WorkspaceTools, workspacePathChecker } from "../adapters/fs/tools.js";
 import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { checkCommand } from "../core/safety.js";
@@ -38,6 +38,7 @@ import {
   MemoryHandler,
   RepoMapHandler,
   SkillHandler,
+  TestPlanHandler,
   type ToolHandler,
 } from "../runtime/handlers.js";
 import type { ModelInfo, SessionPorts, ToolPort } from "../runtime/ports.js";
@@ -82,7 +83,7 @@ export async function buildAutonomousSession(config: SessionConfig): Promise<Ass
   const repoMap = new FileRepoMap(config.cwd);
   const router = new ToolRouter(
     { log, runId: "session", clock: Date.now, inner },
-    buildHandlers({ runner, memory, skills, sidecar, repoMap }),
+    buildHandlers({ runner, memory, skills, sidecar, repoMap, root: config.cwd }),
   );
 
   const ports: SessionPorts = {
@@ -120,14 +121,16 @@ export function buildHandlers(deps: {
   skills?: import("../runtime/ports.js").SkillSource;
   sidecar?: import("../runtime/ports.js").SidecarStore;
   repoMap?: import("../runtime/ports.js").RepoMapSource;
+  root?: string;
 }): ToolHandler[] {
   return [
-    new ContractHandler(deps.runner),
+    new ContractHandler(deps.runner, deps.root ? { root: deps.root, pathExists: workspacePathChecker(deps.root) } : {}),
     new TaskHandler(),
     new MemoryHandler(deps.memory),
     new SkillHandler(deps.skills),
     new HistoryHandler(deps.sidecar),
     new RepoMapHandler(deps.repoMap),
+    new TestPlanHandler(deps.repoMap),
   ];
 }
 
@@ -155,6 +158,7 @@ export function buildInMemorySession(config: {
   skills?: readonly import("../core/skills.js").SkillMeta[];
   runner?: import("../runtime/ports.js").CommandRunner;
   repoMap?: import("../runtime/ports.js").RepoMapSource;
+  root?: string;
 }): {
   session: AgentSession;
   log: import("../runtime/in-memory-log.js").InMemoryRunLog;
@@ -169,7 +173,7 @@ export function buildInMemorySession(config: {
 
   const router = new ToolRouter(
     { log, runId: "session", clock: Date.now, inner: config.tool ?? new FakeTools() },
-    buildHandlers({ runner: config.runner, memory, skills, sidecar, repoMap: config.repoMap }),
+    buildHandlers({ runner: config.runner, memory, skills, sidecar, repoMap: config.repoMap, root: config.root }),
   );
 
   const session = composeSession({

@@ -18,7 +18,7 @@ import { FileProjectMapSource } from "../adapters/fs/project-map.js";
 import { FileRunLog } from "../adapters/fs/run-log.js";
 import { FileSidecarStore } from "../adapters/fs/sidecar-store.js";
 import { FileSkillSource } from "../adapters/fs/skill-source.js";
-import { WorkspaceTools } from "../adapters/fs/tools.js";
+import { WorkspaceTools, workspacePathChecker } from "../adapters/fs/tools.js";
 import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
 import { PiReviewer } from "../adapters/pi/reviewer.js";
@@ -33,6 +33,7 @@ import {
   MemoryHandler,
   RepoMapHandler,
   SkillHandler,
+  TestPlanHandler,
   type ToolHandler,
 } from "../runtime/handlers.js";
 import { composeSession, type AgentSession } from "../runtime/session.js";
@@ -155,6 +156,7 @@ function buildHandlersWith(deps: {
     new SkillHandler(deps.skills),
     new HistoryHandler(deps.sidecar),
     new RepoMapHandler(deps.repoMap),
+    new TestPlanHandler(deps.repoMap),
   ];
 }
 

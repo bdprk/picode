@@ -1,4 +1,4 @@
-# pi-context-agent-压缩
+# picode
 
 An autonomous coding-agent harness for **long-running, large coding tasks**.
 No confirmation prompts: actions are allowed by policy or refused in code, and
@@ -174,8 +174,8 @@ reviewer is treated as an infrastructure fault: the run stops with
   implemented but only exercised with synthetic usage.
 - Cache metering reports hit ratio and swap count; it does not yet attribute
   misses (TTL expiry vs swap vs model switch).
-- Acceptance `expect` is treated as exit code only; output matching and file
-  existence assertions are not parsed.
+- `expect` supports exit codes, `output contains:`, `output matches: /regex/`,
+  and `file exists:`; unrecognised forms fall back to the exit code and say so.
 - Tamper detection is textual; a determined agent could restructure a test
   file. Red-first is the stronger defence.
 - No repo map / symbol-level tools yet; edits are path-based exact replacements.
