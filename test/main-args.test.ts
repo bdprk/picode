@@ -49,13 +49,20 @@ test("the documented options still parse", () => {
   assert.equal(args.timeoutMs, 1_800_000);
 });
 
-test("record and replay options parse and are self-contained paths", () => {
-  const args = parseArgs(["do it", "--record", "goldens/run.jsonl", "--replay", "goldens/old.jsonl"]);
-  assert.ok(args.recordTo && args.recordTo.endsWith("goldens/run.jsonl") || args.recordTo?.endsWith("goldens\run.jsonl"));
-  assert.ok(args.replayFrom);
+test("record and replay options parse separately", () => {
+  const rec = parseArgs(["do it", "--record", "goldens/run.jsonl"]);
+  assert.ok(rec.recordTo?.endsWith("goldens/run.jsonl") || rec.recordTo?.endsWith("goldens\\run.jsonl"));
+  assert.equal(rec.replayFrom, undefined);
+  const rep = parseArgs(["do it", "--replay", "goldens/old.jsonl"]);
+  assert.ok(rep.replayFrom);
+  assert.equal(rep.recordTo, undefined);
 });
 
 test("record and replay without a file are usage errors", () => {
   assert.throws(() => parseArgs(["do it", "--record"]), /--record needs a file/);
   assert.throws(() => parseArgs(["do it", "--replay"]), /--replay needs a file/);
+});
+
+test("record and replay together are refused", () => {
+  assert.throws(() => parseArgs(["do it", "--record", "a.jsonl", "--replay", "b.jsonl"]), /not both/);
 });

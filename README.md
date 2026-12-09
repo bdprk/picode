@@ -182,21 +182,28 @@ where acceptance had not passed. This is a fast model, not the strongest one
 available; the baseline exists to compare harness changes, not to flatter the
 model.
 
-A re-run of individual tasks after the fresh-run, parking, and session-scoping
-fixes (same model, same gateway):
+A re-run of the individual tasks after the fixes in this document (same model,
+same gateway, one run each):
 
 ```
+fix-off-by-one                partial 40 iters  (it completed in 9 in the older table; today the model flailed)
 fix-exports-typo              partial 15 iters  (parks no_progress; was 31 iters of spin)
 long-context-with-constraint  complete 16 iters  (was partial at the 40-iteration cap)
-blocked-then-park             partial 40 iters   (task is solvable; this model flails)
-real task, fresh repo                    complete 1/1,  9 iters, 94.8% cache
-same task, repo with four earlier runs   complete 1/1, 17 iters, 89.0% cache
+blocked-then-park             partial 40 iters  (the task is solvable; this model flails)
+rename-export-across-files    partial 40 iters  (loses track of call sites, as before)
+fix-failing-node-test         complete  3 iters  (was 5)
+recorded real task            complete 1/1, 13 iters, 81.4% cache, 4.7 KB golden
+its offline replay            complete 1/1, 13 iters, zero provider calls
 ```
 
-The first two rows used to end at the cap: 22 blocked completions on one, 11
-red-first refusals on the other. They now stop with a recorded reason or finish.
-One re-run per task; this fast model varies between runs, so read the direction,
-not the exact count.
+Two of six complete today, against four of six in the older single-run table:
+the model and the gateway vary more than the harness changed, and today the
+gateway was slow (a turn took 20-50 s). What the harness fixes did is visible
+in the shape: runs that used to end at the iteration cap now park with a
+recorded reason (`fix-exports-typo`) or finish
+(`long-context-with-constraint`), and the ones that still fail fail by the
+model losing track, not by a harness fault. This is a yardstick for harness
+changes, never a benchmark of the model.
 
 ## Self-evolution (lessons across runs)
 

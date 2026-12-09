@@ -52,7 +52,7 @@ npx tsx src/eval/run.ts --json   # eval baseline, machine-readable
 - `core` imports no `runtime/`, `adapters/`, or `node:` builtins.
 - `runtime` imports no `adapters/`.
 - Every tool declared in `MODEL_TOOLS` must be executable by the router or a
-  handler, and the default set stays small (≤20): a declared schema costs tokens
+  handler, and the default set stays small (≤20, currently 13): a declared schema costs tokens
   on every turn whether or not the model uses it.
 - No code edit without a sealed acceptance contract.
 - Acceptance must be red first, green after the last edit.

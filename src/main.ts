@@ -108,6 +108,10 @@ export function parseArgs(argv: readonly string[]): Args {
     }
   }
 
+  if (recordTo && replayFrom) {
+    throw new Error("usage: choose --record or --replay, not both");
+  }
+
   const prompt = positional.join(" ").trim();
   if (!prompt) {
     throw new Error('usage: npx tsx src/main.ts "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]');
