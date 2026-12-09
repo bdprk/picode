@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { DEFAULT_PARK_POLICY, decideParking, renderParking } from "../src/core/parking.js";
+import type { AgentEvent } from "../src/core/events.js";
+import { harness } from "./harness.js";
+import { ScriptedRunner } from "../src/adapters/fake/in-memory-ports.js";
+import { requireAcceptancePass } from "../src/core/guard.js";
+
+function seq(n: number) {
+  return { runId: "r", seq: n, ts: n };
+}
+
+function blockedLedger(n: number, statuses: Array<"done" | "blocked" | "todo">): AgentEvent {
+  return {
+    ...seq(n),
+    type: "task_updated",
+    ledger: {
+      requirement: "x",
+      subtasks: statuses.map((status, i) => ({
+        id: `s${i + 1}`,
+        goal: `goal ${i + 1}`,
+        status,
+        touchedFiles: [],
+        ...(status === "blocked" ? { blockedReason: "needs a decision" } : {}),
+      })),
+      constraints: [],
+      openQuestions: [],
+    },
+  };
+}
+
+test("all remaining work blocked parks the run", () => {
+  const decision = decideParking([blockedLedger(1, ["done", "blocked"])]);
+  assert.equal(decision.park, true);
+  assert.equal(decision.reason, "all_blocked");
+  assert.ok((decision.detail ?? "").includes("needs a decision"));
+});
+
+test("an open todo subtask prevents parking", () => {
+  const decision = decideParking([blockedLedger(1, ["blocked", "todo"])]);
+  assert.equal(decision.park, false);
+});
+
+test("no ledger at all does not park a fresh run", () => {
+  assert.equal(decideParking([]).park, false);
+});
+
+test("a failure retried past its allowance parks the run", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "tool_completed", toolCallId: "a", name: "bash", status: "error", output: "E_SAME: boom at a.ts:1", durationMs: 1 },
+    { ...seq(2), type: "tool_completed", toolCallId: "b", name: "bash", status: "error", output: "E_SAME: boom at a.ts:9", durationMs: 1 },
+    { ...seq(3), type: "tool_completed", toolCallId: "c", name: "bash", status: "error", output: "E_SAME: boom at a.ts:17", durationMs: 1 },
+  ];
+  const decision = decideParking(events);
+  assert.equal(decision.park, true);
+  assert.equal(decision.reason, "failure_exhausted");
+});
+
+test("two attempts stay inside the allowance", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "tool_completed", toolCallId: "a", name: "bash", status: "error", output: "E_SAME: boom at a.ts:1", durationMs: 1 },
+    { ...seq(2), type: "tool_completed", toolCallId: "b", name: "bash", status: "error", output: "E_SAME: boom at a.ts:9", durationMs: 1 },
+  ];
+  assert.equal(decideParking(events).park, false);
+});
+
+test("a resolved failure never parks", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "tool_completed", toolCallId: "a", name: "bash", status: "error", output: "E_SAME: boom", durationMs: 1 },
+    { ...seq(2), type: "tool_completed", toolCallId: "b", name: "bash", status: "error", output: "E_SAME: boom", durationMs: 1 },
+    { ...seq(3), type: "tool_completed", toolCallId: "c", name: "bash", status: "success", output: "ok", durationMs: 1 },
+  ];
+  assert.equal(decideParking(events).park, false);
+});
+
+test("stale turns with no passing acceptance park the run", () => {
+  const events: AgentEvent[] = [];
+  for (let i = 1; i <= DEFAULT_PARK_POLICY.staleTurns + 1; i++) {
+    events.push({ ...seq(i), type: "tool_started", toolCallId: `t${i}`, name: "bash", input: { command: "npm test" } });
+  }
+  const decision = decideParking(events);
+  assert.equal(decision.park, true);
+  assert.equal(decision.reason, "no_progress");
+});
+
+test("parking message names the reason and detail", () => {
+  const text = renderParking({ park: true, reason: "all_blocked", detail: "s2: needs fixture" });
+  assert.ok(text.includes("all_blocked"));
+  assert.ok(text.includes("needs fixture"));
+  assert.equal(renderParking({ park: false }), "");
+});
+
+test("a parked run reports partial and records the reason", async () => {
+  const h = harness({
+    script: [
+      {
+        kind: "tool",
+        name: "contract_set",
+        args: { requirement: "add a third argument", criteria: [{ id: "c1", check: "exit 1", expect: "never" }] },
+      },
+      { kind: "tool", name: "task_add", args: { id: "s1", goal: "decide semantics" } },
+      { kind: "tool", name: "task_block", args: { id: "s1", reason: "needs a product decision" } },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "respond", text: "partial: waiting on a decision" },
+    ],
+    guards: [requireAcceptancePass],
+    runner: new ScriptedRunner(() => ({ ok: false, exitCode: 1 })),
+  });
+
+  const outcome = await h.session.prompt("add a third argument");
+  assert.equal(outcome.status, "partial");
+
+  const parked = h.log.all().filter((event) => event.type === "run_parked");
+  assert.equal(parked.length, 1);
+  assert.equal(parked[0]?.reason, "all_blocked");
+
+  const handoff = h.session.handoff();
+  assert.ok(handoff.includes("Status: partial"));
+});

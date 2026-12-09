@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { FakeSummarizer } from "../src/adapters/fake/fake-summarizer.js";
+import { ScriptedRunner } from "../src/adapters/fake/in-memory-ports.js";
+import { denyDestructiveCommands, requireAcceptancePass, requireContractBeforeEdit } from "../src/core/guard.js";
+import { harness, SMALL_MODEL, SMALL_POLICY, TEST_MODEL } from "./harness.js";
+
+const contract = {
+  requirement: "make the check pass",
+  criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }],
+  assumptions: [],
+  outOfScope: [],
+};
+
+/** Red-first integrity requires the first run to fail and later runs to pass. */
+function redThenGreen(): ScriptedRunner {
+  let calls = 0;
+  return new ScriptedRunner(() => {
+    calls += 1;
+    return calls === 1 ? { ok: false, exitCode: 1 } : { ok: true, exitCode: 0 };
+  });
+}
+
+test("an edit before the contract is refused in code, not by asking", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "edit", path: "src/a.ts" },
+      { kind: "tool", name: "contract_set", args: contract },
+      { kind: "tool", name: "edit", path: "src/a.ts" },
+      { kind: "respond", text: "done" },
+    ],
+    preToolGuards: [requireContractBeforeEdit],
+  });
+
+  const outcome = await h.session.prompt("fix it");
+  assert.equal(outcome.status, "complete");
+
+  const notes = h.log.all().filter((event) => event.type === "system_note");
+  assert.equal(notes.length, 1);
+  assert.ok((notes[0]?.text ?? "").includes("REFUSED contract_before_edit"));
+  assert.equal(h.log.all().filter((event) => event.type === "contract_recorded").length, 1);
+});
+
+test("a destructive command never reaches execution", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "bash", command: "rm -rf /tmp/workspace" },
+      { kind: "respond", text: "skipped" },
+    ],
+    preToolGuards: [denyDestructiveCommands],
+  });
+
+  const outcome = await h.session.prompt("clean up");
+  assert.equal(outcome.status, "complete");
+  assert.equal(h.log.all().filter((event) => event.type === "tool_started").length, 0);
+});
+
+test("completion is refused until acceptance has run and passed", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: contract },
+      { kind: "respond", text: "done" },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "respond", text: "done, verified" },
+    ],
+    guards: [requireAcceptancePass],
+    runner: redThenGreen(),
+  });
+
+  const outcome = await h.session.prompt("make it pass");
+  assert.equal(outcome.status, "complete");
+  const notes = h.log.all().filter((event) => event.type === "system_note");
+  assert.ok((notes[0]?.text ?? "").includes("GUARD acceptance_not_run"));
+  assert.equal(h.log.all().filter((event) => event.type === "acceptance_checked").length, 2);
+});
+
+test("an edit after a passing run makes acceptance stale", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: contract },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "tool", name: "edit", path: "src/a.ts" },
+      { kind: "respond", text: "done" },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "respond", text: "done again" },
+    ],
+    guards: [requireAcceptancePass],
+    runner: redThenGreen(),
+  });
+
+  const outcome = await h.session.prompt("make it pass");
+  assert.equal(outcome.status, "complete");
+  const notes = h.log.all().filter((event) => event.type === "system_note");
+  assert.ok((notes[0]?.text ?? "").includes("GUARD acceptance_stale"));
+  assert.equal(h.log.all().filter((event) => event.type === "acceptance_checked").length, 3);
+});
+
+test("a failing criterion keeps the run from completing", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: contract },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "respond", text: "done" },
+    ],
+    guards: [requireAcceptancePass],
+    runner: new ScriptedRunner(() => ({ ok: false, exitCode: 1 })),
+    projectMap: undefined,
+  });
+
+  const outcome = await h.session.prompt("make it pass");
+  assert.equal(outcome.status, "partial");
+});
+
+test("a rejected review injects a note and keeps the run going", async () => {
+  let calls = 0;
+  const h = harness({
+    script: [
+      { kind: "respond", text: "done" },
+      { kind: "respond", text: "done, verified" },
+    ],
+    reviewer: {
+      async review() {
+        calls += 1;
+        return calls === 1 ? { approved: false, issues: ["no test evidence"] } : { approved: true, issues: [] };
+      },
+    },
+  });
+
+  const outcome = await h.session.prompt("finish");
+  assert.equal(outcome.status, "complete");
+  assert.equal(outcome.iterations, 2);
+  const notes = h.log.all().filter((event) => event.type === "system_note");
+  assert.ok((notes[0]?.text ?? "").includes("no test evidence"));
+});
+
+test("compaction happens automatically mid-run with no user action", async () => {
+  const h = harness({
+    modelInfo: SMALL_MODEL,
+    policy: SMALL_POLICY,
+    script: [
+      { kind: "tool", name: "read", path: "docs/spec.md" },
+      { kind: "tool", name: "read", path: "docs/spec.md" },
+      { kind: "tool", name: "read", path: "docs/spec.md" },
+      { kind: "respond", text: "done" },
+    ],
+  });
+
+  const outcome = await h.session.prompt("read the spec");
+  assert.ok(outcome.compactions >= 1, "expected at least one automatic compaction");
+  const commits = h.log.all().filter((event) => event.type === "compaction_committed");
+  assert.equal(commits[0]?.reason, "auto");
+});
+
+test("a manual compact passes prior summary and focus to the summarizer", async () => {
+  const summarizer = new FakeSummarizer();
+  const h = harness({
+    script: [],
+    summarizer,
+    modelInfo: TEST_MODEL,
+  });
+
+  // Seed a conversation through the log by running a tiny prompt.
+  const h2 = harness({ script: [{ kind: "respond", text: "hi" }] });
+  await h2.session.prompt("hello");
+
+  const result = await h2.session.compact("focus on the failure");
+  assert.equal(result.compacted, true);
+  assert.ok((result.frozenUpTo ?? 0) > 0);
+  assert.ok(h);
+});

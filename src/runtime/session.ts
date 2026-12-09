@@ -1,0 +1,216 @@
+/**
+ * Session: a long-lived conversation over one run log.
+ *
+ * It receives ports, never concrete implementations. The composition root
+ * (src/app) decides whether those are files, fakes, or a real provider.
+ */
+
+import { allocateBudget, DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
+import { buildHandoff } from "../core/handoff.js";
+import { extractLedger, pinsFromLedger, renderLedger as renderFactLedger } from "../core/compaction/ledger.js";
+import { assembleContext } from "../core/compaction/view.js";
+import { evaluateTrace, type TraceReport } from "../core/eval.js";
+import { collectFailures } from "../core/failure-memory.js";
+import { cacheSample, countSwaps, renderCacheLine, summarizeCache, type CacheReport } from "../core/cache-meter.js";
+import type { Guard, PreToolGuard } from "../core/guard.js";
+import type { ReviewerPort } from "../core/review.js";
+import { TokenMeter } from "../core/token-meter.js";
+import type { AgentEvent } from "../core/events.js";
+import type { Task } from "../core/types.js";
+import { CompactionService } from "./compaction-service.js";
+import { ContextBuilder } from "./context-builder.js";
+import { runAgent, type RunOutcome } from "./loop.js";
+import type { Clock, CompactionPort, ModelInfo, ModelPort, RunLog, SessionPorts, SidecarStore, ToolPort } from "./ports.js";
+
+export interface SessionOptions {
+  runId: string;
+  model: ModelInfo;
+  log: RunLog;
+  compaction: CompactionPort;
+  contextBuilder: ContextBuilder;
+  modelPort: ModelPort;
+  toolPort: ToolPort;
+  sidecar: SidecarStore;
+  offloadPolicy?: import("../core/output-offload.js").OffloadPolicy;
+  meter: TokenMeter;
+  policy: CompactionPolicy;
+  clock: Clock;
+  guards?: readonly Guard[];
+  preToolGuards?: readonly PreToolGuard[];
+  reviewer?: ReviewerPort;
+  checkpoints?: import("./ports.js").CheckpointPort;
+}
+
+export class AgentSession {
+  private runCounter = 0;
+  private readonly cacheSamples: ReturnType<typeof cacheSample>[] = [];
+
+  constructor(private readonly options: SessionOptions) {}
+
+  /** Prompts share one meter so calibration is not lost between runs. */
+  async prompt(text: string, runId?: string): Promise<RunOutcome> {
+    this.runCounter += 1;
+    const task: Task = { id: `task-${this.runCounter}`, prompt: text };
+    return runAgent({
+      runId: runId ?? `${this.options.runId}-${this.runCounter}`,
+      task,
+      model: this.options.model,
+      log: this.options.log,
+      coordinator: this.options.compaction,
+      contextBuilder: this.options.contextBuilder,
+      modelPort: this.options.modelPort,
+      toolPort: this.options.toolPort,
+      sidecar: this.options.sidecar,
+      offloadPolicy: this.options.offloadPolicy,
+      policy: this.options.policy,
+      meter: this.options.meter,
+      guards: this.options.guards,
+      preToolGuards: this.options.preToolGuards,
+      reviewer: this.options.reviewer,
+      clock: this.options.clock,
+      onUsage: (seq, usage) => this.observeUsage(seq, usage),
+      ...(this.options.checkpoints ? { checkpoints: this.options.checkpoints } : {}),
+    });
+  }
+
+  /** Manual `/compact`. Blocking: the caller sees the swap when it returns. */
+  async compact(instructions?: string): Promise<{ compacted: boolean; frozenUpTo: number | null }> {
+    const compacted = await this.options.compaction.compactNow({ reason: "manual", instructions });
+    return { compacted, frozenUpTo: this.options.compaction.activePrefix?.frozenUpTo ?? null };
+  }
+
+  /**
+   * Cache picture. Samples come from observed provider usage; the runtime does
+   * not fabricate numbers when a provider reports none.
+   */
+  cacheReport(prefixTokens = 0): CacheReport {
+    return {
+      ...summarizeCache(this.cacheSamples, prefixTokens),
+      compactions: countSwaps(this.options.log.all()),
+    };
+  }
+
+  /** Record one provider usage sample so the cache ratio is measurable. */
+  observeUsage(seq: number, usage: Parameters<typeof cacheSample>[1]): void {
+    this.cacheSamples.push(cacheSample(seq, usage));
+  }
+
+  cacheLine(prefixTokens = 0): string {
+    return renderCacheLine({
+      ...summarizeCache(this.cacheSamples, prefixTokens),
+      compactions: countSwaps(this.options.log.all()),
+    });
+  }
+
+  failures(): ReturnType<typeof collectFailures> {
+    return collectFailures(this.options.log.all());
+  }
+
+  async status(): Promise<{
+    tokens: number;
+    anchor: string;
+    margin: number;
+    frozenUpTo: number | null;
+    compaction: string;
+    usable: number;
+    triggerAt: number;
+    compactions: number;
+  }> {
+    const events = this.options.log.all();
+    const budget = allocateBudget(this.options.model, this.options.policy);
+    const context = await this.options.contextBuilder.build({
+      events,
+      prefix: this.options.compaction.activePrefix,
+    });
+    return {
+      tokens: context.estimate.tokens,
+      anchor: context.estimate.anchor,
+      margin: context.estimate.margin,
+      frozenUpTo: this.options.compaction.activePrefix?.frozenUpTo ?? null,
+      compaction: this.options.compaction.status,
+      usable: budget.usableTokens,
+      triggerAt: budget.triggerAtTokens,
+      compactions: countSwaps(events),
+    };
+  }
+
+  events(): readonly AgentEvent[] {
+    return this.options.log.all();
+  }
+
+  evaluate(): TraceReport {
+    return evaluateTrace(this.options.log.all());
+  }
+
+  handoff(): string {
+    return buildHandoff(this.options.log.all());
+  }
+}
+
+/**
+ * Assemble a session from ports. Kept here rather than in app so both the CLI
+ * and tests get the same wiring, and app only supplies implementations.
+ */
+export function composeSession(
+  ports: SessionPorts & {
+    runId?: string;
+    guards?: readonly Guard[];
+    preToolGuards?: readonly PreToolGuard[];
+    reviewer?: ReviewerPort;
+    toolPort?: ToolPort;
+    checkpoints?: import("./ports.js").CheckpointPort;
+  },
+): AgentSession {
+  const policy = ports.policy ?? DEFAULT_COMPACTION_POLICY;
+  const clock = ports.clock ?? Date.now;
+  const budget = allocateBudget(ports.modelInfo, policy);
+  const meter = new TokenMeter(ports.modelInfo, { safetyFactor: policy.safetyFactor });
+  const runId = ports.runId ?? "session";
+
+  const compaction = new CompactionService({
+    runId,
+    log: ports.log,
+    budget,
+    policy,
+    summarizer: ports.summarizer,
+    sidecar: ports.sidecar,
+    clock,
+  });
+
+  const skills: Array<{ name: string; description: string; dir: string }> = [];
+  void ports.skills.list().then((metas) => skills.push(...metas));
+
+  const contextBuilder = new ContextBuilder({
+    model: ports.modelInfo,
+    policy,
+    meter,
+    memory: ports.memory,
+    projectMap: ports.projectMap,
+    skills: () => skills,
+  });
+
+  return new AgentSession({
+    runId,
+    model: ports.modelInfo,
+    log: ports.log,
+    compaction,
+    contextBuilder,
+    modelPort: ports.model,
+    toolPort: ports.toolPort ?? ports.tool ?? {
+      async execute() {
+        return { name: "unknown", ok: false, errorCode: "E_NO_TOOL", output: "no tool port configured" };
+      },
+    },
+    sidecar: ports.sidecar,
+    offloadPolicy: ports.offloadPolicy,
+    meter,
+    policy,
+    clock,
+    guards: ports.guards,
+    preToolGuards: ports.preToolGuards,
+    reviewer: ports.reviewer,
+    ...(ports.checkpoints ? { checkpoints: ports.checkpoints } : {}),
+  });
+}
+
+export { renderFactLedger, pinsFromLedger, extractLedger, assembleContext };

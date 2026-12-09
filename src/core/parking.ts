@@ -1,0 +1,116 @@
+/**
+ * Parking: how an unattended run stops trying.
+ *
+ * Without a human, "give up" has to be a legal, recorded outcome. Otherwise the
+ * loop either spins until the iteration cap or claims success it cannot prove.
+ *
+ * Parking is allowed when the work that remains is provably not actionable by
+ * the agent:
+ *   - every open subtask is blocked, or
+ *   - the same unresolved failure has been attempted beyond its allowance, or
+ *   - no test/green progress happened for N turns.
+ *
+ * Parked is NOT complete: it is `partial` with a reason, and the handoff must
+ * say what is missing.
+ */
+
+import type { AgentEvent } from "./events.js";
+import { latestLedger } from "./task-ledger.js";
+import { collectFailures } from "./failure-memory.js";
+
+export type ParkReason = "all_blocked" | "failure_exhausted" | "no_progress";
+
+export interface ParkDecision {
+  park: boolean;
+  reason?: ParkReason;
+  detail?: string;
+}
+
+export interface ParkPolicy {
+  /** Unresolved duplicate failures tolerated before parking. */
+  failureAllowance: number;
+  /** Turns without a passing acceptance run, and without new files, before parking. */
+  staleTurns: number;
+}
+
+export const DEFAULT_PARK_POLICY: ParkPolicy = {
+  failureAllowance: 2,
+  staleTurns: 6,
+};
+
+/**
+ * Decide whether the run should stop trying.
+ *
+ * Checked only when the model wants to finish: parking never interrupts useful
+ * work, it only stops a run that cannot prove itself.
+ */
+export function decideParking(
+  events: readonly AgentEvent[],
+  policy: ParkPolicy = DEFAULT_PARK_POLICY,
+): ParkDecision {
+  // 1. Everything left is explicitly blocked: the agent said it cannot proceed.
+  const ledger = latestLedger(events);
+  if (ledger) {
+    const open = ledger.subtasks.filter((subtask) => subtask.status !== "done");
+    const blocked = open.filter((subtask) => subtask.status === "blocked");
+    if (open.length > 0 && open.length === blocked.length) {
+      return {
+        park: true,
+        reason: "all_blocked",
+        detail: blocked.map((subtask) => `${subtask.id}: ${subtask.blockedReason ?? "no reason"}`).join(" | "),
+      };
+    }
+  }
+
+  // 2. A failure was retried past its allowance and is still unresolved.
+  const exhausted = collectFailures(events).filter(
+    (record) => !record.resolved && record.attempts > policy.failureAllowance,
+  );
+  if (exhausted.length > 0) {
+    return {
+      park: true,
+      reason: "failure_exhausted",
+      detail: exhausted
+        .map((record) => `${record.code} via ${record.toolName} x${record.attempts}`)
+        .join(" | "),
+    };
+  }
+
+  // 3. No progress: no acceptance pass in the last N turns.
+  const lastPass = findLastPassingAcceptance(events);
+  const turnsSince = countTurnsAfter(events, lastPass);
+  if (turnsSince >= policy.staleTurns) {
+    return {
+      park: true,
+      reason: "no_progress",
+      detail: `${turnsSince} turns without a passing acceptance run`,
+    };
+  }
+
+  return { park: false };
+}
+
+function findLastPassingAcceptance(events: readonly AgentEvent[]): number {
+  let last = 0;
+  for (const event of events) {
+    if (event.type !== "acceptance_checked") continue;
+    if (event.results.length > 0 && event.results.every((result) => result.ok)) {
+      last = event.seq;
+    }
+  }
+  return last;
+}
+
+function countTurnsAfter(events: readonly AgentEvent[], seq: number): number {
+  let count = 0;
+  for (const event of events) {
+    if (event.seq > seq && event.type === "assistant_message") count += 1;
+    if (event.seq > seq && event.type === "tool_started") count += 1;
+  }
+  return count;
+}
+
+export function renderParking(decision: ParkDecision): string {
+  if (!decision.park) return "";
+  return `parked (${decision.reason}): ${decision.detail ?? ""}`.trim();
+}

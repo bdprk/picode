@@ -1,0 +1,75 @@
+# Architecture
+
+## Layers
+
+```
+app/         composition root: cli, demo (the only place that knows implementations)
+  |
+adapters/    fs, process, fake, (later) pi — each implements one port
+  |
+runtime/     orchestration: loop, services, ports (interfaces live here)
+  |
+core/        pure domain: types, policies, projections, pure guards
+```
+
+The dependency direction is enforced by `test/layering.test.ts`, not by
+convention:
+
+- `core/**` imports no `runtime/`, no `adapters/`, no `node:` builtins
+- `runtime/**` imports no `adapters/`; it depends only on its own `ports.ts`
+- `adapters/**` never cross-import each other
+
+## Why core must be node-free
+
+A pure core can be replayed, fuzz-tested, and diff-tested without a filesystem
+or a clock. It also makes the "is this a policy or an effect?" question have one
+answer. Effects live behind ports; policies are functions.
+
+## Module map
+
+| Module | Owns |
+|---|---|
+| `core/token-meter.ts` | Estimate with provider anchor, CJK weighting, EWMA calibration |
+| `core/compaction/policy.ts` | Budget bands, thresholds |
+| `core/compaction/coordinator.ts` | Pure `decideCompaction`, summary composition, prefix shape |
+| `core/compaction/view.ts` | Sandwich assembly, middle-band fitting, truncation |
+| `core/compaction/ledger.ts` | Machine-extracted facts (files, errors, constraints, SHAs) |
+| `core/acceptance.ts` | Contract model + validation |
+| `core/task-ledger.ts` | Subtask model + projection from events |
+| `core/guard.ts` | Pre-tool refusals and completion gates |
+| `core/safety.ts` | Tool allowlist, destructive-command denylist |
+| `core/handoff.ts` | Final report |
+| `core/eval.ts` | Behavioural trace checks |
+| `runtime/ports.ts` | Every boundary interface, in one file |
+| `runtime/compaction-service.ts` | Effects for compaction: summarize, sidecar, append |
+| `runtime/context-builder.ts` | Assemble one turn's input |
+| `runtime/tool-router.ts` | Dispatch by name only |
+| `runtime/handlers.ts` | One handler per tool domain |
+| `runtime/loop.ts` | Orchestration: model → gates → tool → measure |
+| `runtime/session.ts` | Multi-prompt conversation over one log |
+| `app/compose.ts` | Wiring: real fs + real process, or in-memory for tests |
+
+## Data flow of one turn
+
+```
+loop
+  -> contextBuilder.build(events, prefix)
+       -> assembleContext (pure): boot prefix | checkpoint | recent
+  -> modelPort.decide(context)
+  -> preToolGuards (refuse in code, no prompt)
+  -> toolPort.execute(intent)
+  -> log.append(tool_started, tool_completed, observation_added)
+  -> coordinator.onContextMeasured(tokens)
+       -> decideCompaction (pure)
+       -> if precompute: freeze watermark, fire background shards
+       -> if trigger: await ready, commit, append swap events
+```
+
+## Invariants
+
+1. The log is append-only; views are derived, never substituted for it.
+2. A watermark never regresses; a summary never claims events after it.
+3. Events appended during precompute stay raw in the bottom band.
+4. Compaction bookkeeping events are never summarized as conversation.
+5. The middle band is capped and fitted before the window is exceeded.
+6. Facts come from code, narrative comes from the model.

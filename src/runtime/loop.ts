@@ -1,0 +1,323 @@
+/**
+ * The loop: orchestration only.
+ *
+ * Everything it needs is a port. It builds context, asks the model, runs
+ * gates, executes a tool, records events, and asks the compactor whether to
+ * swap. It owns no storage, no summarizer, and no filesystem.
+ */
+
+import type { AgentEvent } from "../core/events.js";
+import { allocateBudget, DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
+import type { Guard, PreToolGuard } from "../core/guard.js";
+import { decideParking } from "../core/parking.js";
+import { DEFAULT_OFFLOAD_POLICY, offloadIndex, shouldOffload, type OffloadPolicy } from "../core/output-offload.js";
+import type { ReviewerPort } from "../core/review.js";
+import { TokenMeter } from "../core/token-meter.js";
+import type { Decision, Message, ModelInfo, Task } from "../core/types.js";
+import type { ContextBuilder } from "./context-builder.js";
+import type { Clock, CompactionPort, ModelPort, RunLog, SidecarStore, ToolPort } from "./ports.js";
+
+export interface RunOptions {
+  runId: string;
+  task: Task;
+  model: ModelInfo;
+  log: RunLog;
+  coordinator: CompactionPort;
+  contextBuilder: ContextBuilder;
+  modelPort: ModelPort;
+  toolPort: ToolPort;
+  /** When present, large tool bodies are written here and referenced inline. */
+  sidecar?: SidecarStore;
+  offloadPolicy?: OffloadPolicy;
+  policy?: CompactionPolicy;
+  meter?: TokenMeter;
+  guards?: readonly Guard[];
+  preToolGuards?: readonly PreToolGuard[];
+  reviewer?: ReviewerPort;
+  maxIterations?: number;
+  signal?: AbortSignal;
+  clock?: Clock;
+  onContext?: (event: "assembled" | "swapped") => void;
+  /** Observed provider usage per turn, for cache metering. */
+  onUsage?: (seq: number, usage: import("../core/types.js").Usage) => void;
+  /** Recoverability: a cheap snapshot after every tool batch. */
+  checkpoints?: import("../runtime/ports.js").CheckpointPort;
+}
+
+export interface RunOutcome {
+  status: "complete" | "partial";
+  result: string;
+  iterations: number;
+  compactions: number;
+}
+
+export async function runAgent(options: RunOptions): Promise<RunOutcome> {
+  const policy = options.policy ?? DEFAULT_COMPACTION_POLICY;
+  const clock = options.clock ?? Date.now;
+  const meter = options.meter ?? new TokenMeter(options.model, { safetyFactor: policy.safetyFactor });
+  const signal = options.signal ?? new AbortController().signal;
+  const maxIterations = options.maxIterations ?? 12;
+  const budget = allocateBudget(options.model, policy);
+  const offloadPolicy = options.offloadPolicy ?? DEFAULT_OFFLOAD_POLICY;
+
+  await options.log.append({ type: "run_started", runId: options.runId, ts: clock(), taskId: options.task.id });
+  await options.log.append({
+    type: "user_message",
+    runId: options.runId,
+    ts: clock(),
+    text: options.task.prompt,
+  });
+
+  let compactions = 0;
+  let lastObservation = "";
+  let repetitions = 0;
+
+  for (let iteration = 1; iteration <= maxIterations; iteration++) {
+    if (signal.aborted) throw new Error("run aborted");
+
+    const context = await options.contextBuilder.build({
+      events: options.log.all(),
+      prefix: options.coordinator.activePrefix,
+    });
+    options.onContext?.("assembled");
+
+    const { decision, usage } = await options.modelPort.decide(context, signal);
+    if (usage) {
+      meter.observe(usage, context.messages);
+      options.onUsage?.(options.log.size, usage);
+    }
+
+    if (decision.kind === "respond") {
+      const parking = decideParking(options.log.all());
+      if (parking.park) {
+        await options.log.append({
+          type: "run_parked",
+          runId: options.runId,
+          ts: clock(),
+          reason: parking.reason ?? "unknown",
+          detail: parking.detail ?? "",
+        });
+        await options.log.append({ type: "assistant_message", runId: options.runId, ts: clock(), text: decision.content });
+        await options.log.append({
+          type: "run_completed",
+          runId: options.runId,
+          ts: clock(),
+          status: "partial",
+          result: `parked (${parking.reason}): ${parking.detail ?? ""}`.trim(),
+        });
+        return {
+          status: "partial",
+          result: `parked (${parking.reason})`,
+          iterations: iteration,
+          compactions,
+        };
+      }
+
+      const done = await tryComplete(options, decision, signal, clock);
+      if (!done) continue;
+      return { status: "complete", result: decision.content, iterations: iteration, compactions };
+    }
+
+    const refused = (options.preToolGuards ?? [])
+      .map((guard) => guard(options.log.all(), decision.intent))
+      .find((result) => result !== null);
+    if (refused) {
+      await options.log.append({
+        type: "system_note",
+        runId: options.runId,
+        ts: clock(),
+        text: `[REFUSED ${refused.code}] ${refused.message}`,
+      });
+      continue;
+    }
+
+    const toolCallId = `${options.runId}-${iteration}`;
+    await options.log.append({
+      type: "tool_started",
+      runId: options.runId,
+      ts: clock(),
+      toolCallId,
+      name: decision.intent.name,
+      input: decision.intent.arguments,
+    });
+
+    const started = clock();
+    const observation = await options.toolPort.execute(decision.intent, signal);
+    await options.log.append({
+      type: "tool_completed",
+      runId: options.runId,
+      ts: clock(),
+      toolCallId,
+      name: decision.intent.name,
+      status: observation.ok ? "success" : "error",
+      output: observation.output,
+      durationMs: Math.max(0, clock() - started),
+    });
+
+    // Long coding tasks are dominated by test and build logs. Offload the body
+    // and keep head + tail + a pointer inline, so compaction runs less often.
+    if (options.sidecar && shouldOffload(observation.output, offloadPolicy)) {
+      const path = await options.sidecar.write(observation.output);
+      await options.log.append({
+        type: "output_offloaded",
+        runId: options.runId,
+        ts: clock(),
+        toolCallId,
+        path,
+        omittedChars: Math.max(0, observation.output.length - offloadPolicy.keepChars * 2),
+        index: offloadIndex(observation.output),
+      });
+    }
+
+    await options.log.append({
+      type: "observation_added",
+      runId: options.runId,
+      ts: clock(),
+      name: observation.name,
+      summary: observation.output.slice(0, 200),
+    });
+
+    if (observation.output === lastObservation) {
+      repetitions += 1;
+      if (repetitions >= 3) throw new Error("no_progress: the same observation repeated three times");
+    } else {
+      repetitions = 0;
+      lastObservation = observation.output;
+    }
+
+    // Recoverability first: if the process dies here, this work survives.
+    if (options.checkpoints) {
+      await options.checkpoints.wip(`${decision.intent.name} at seq ${options.log.size}`, options.log.size);
+    }
+
+    const swapped = await checkCompaction(options, meter, policy, budget);
+    if (swapped) compactions += 1;
+  }
+
+  const result = `stopped after ${maxIterations} iterations`;
+  await options.log.append({ type: "run_completed", runId: options.runId, ts: clock(), status: "partial", result });
+  return { status: "partial", result, iterations: maxIterations, compactions };
+}
+
+/** Completion gates and review, in one place. Returns true when the run may end. */
+async function tryComplete(
+  options: RunOptions,
+  decision: Extract<Decision, { kind: "respond" }>,
+  signal: AbortSignal,
+  clock: Clock,
+): Promise<boolean> {
+  const violation = (options.guards ?? [])
+    .map((guard) => guard(options.log.all()))
+    .find((result) => result !== null);
+  if (violation) {
+    await options.log.append({
+      type: "system_note",
+      runId: options.runId,
+      ts: clock(),
+      text: `[GUARD ${violation.code}] ${violation.message}`,
+    });
+    return false;
+  }
+
+  if (options.reviewer) {
+    const verdict = await options.reviewer.review({ events: options.log.all(), result: decision.content }, signal);
+    if (verdict.unavailable) {
+      // An unreachable reviewer is an infrastructure fault. Retrying the same
+      // completion would fail identically, so stop and report instead of
+      // burning the iteration budget on a dead dependency.
+      throw new Error(`reviewer_unavailable: ${verdict.issues.join(" | ")}`);
+    }
+    if (!verdict.approved) {
+      await options.log.append({
+        type: "system_note",
+        runId: options.runId,
+        ts: clock(),
+        text: `[REVIEW] Changes requested: ${verdict.issues.join(" | ") || "unspecified issues"}`,
+      });
+      return false;
+    }
+  }
+
+  // Green checkpoint: this exact tree is known good and is the rollback target.
+  if (options.checkpoints) {
+    await options.checkpoints.green(`acceptance passed at seq ${options.log.size}`, options.log.size);
+  }
+
+  await options.log.append({
+    type: "assistant_message",
+    runId: options.runId,
+    ts: clock(),
+    text: decision.content,
+  });
+  await options.log.append({
+    type: "run_completed",
+    runId: options.runId,
+    ts: clock(),
+    status: "complete",
+    result: decision.content,
+  });
+  return true;
+}
+
+/** Automatic compaction: measured after each turn, no user action. */
+async function checkCompaction(
+  options: RunOptions,
+  meter: TokenMeter,
+  policy: CompactionPolicy,
+  budget: ReturnType<typeof allocateBudget>,
+): Promise<boolean> {
+  void meter;
+  void policy;
+
+  const measure = async (): Promise<number> => {
+    const context = await options.contextBuilder.build({
+      events: options.log.all(),
+      prefix: options.coordinator.activePrefix,
+    });
+    return context.estimate.tokens;
+  };
+
+  const before = await measure();
+  let swapped = await options.coordinator.onContextMeasured(before);
+  if (swapped) {
+    options.onContext?.("swapped");
+    await assertFits(options, budget);
+    return true;
+  }
+
+  // Emergency: a single tool result can jump straight past the usable limit,
+  // leaving the background precompute still in flight. Block once and swap
+  // now; sending the request would overflow the window otherwise.
+  if (before > budget.usableTokens) {
+    const forced = await options.coordinator.compactNow({ reason: "auto", tokens: before });
+    if (forced) {
+      options.onContext?.("swapped");
+      await assertFits(options, budget);
+      return true;
+    }
+    throw new Error("context_budget: usable context exceeded and compaction produced nothing");
+  }
+
+  return false;
+}
+
+async function assertFits(options: RunOptions, budget: ReturnType<typeof allocateBudget>): Promise<void> {
+  const after = await options.contextBuilder.build({
+    events: options.log.all(),
+    prefix: options.coordinator.activePrefix,
+  });
+  if (after.estimate.tokens > budget.usableTokens) {
+    throw new Error(
+      `context_budget: still ${after.estimate.tokens} tokens after compaction, usable is ${budget.usableTokens}`,
+    );
+  }
+}
+
+export function messagesFromEvents(events: readonly AgentEvent[]): Message[] {
+  const messages: Message[] = [];
+  for (const event of events) {
+    if (event.type === "user_message") messages.push({ role: "user", content: event.text });
+    if (event.type === "assistant_message") messages.push({ role: "assistant", content: event.text });
+  }
+  return messages;
+}

@@ -26,17 +26,18 @@ rebuilt from those, so compaction evicts cache instead of destroying memory.
    escaping the workspace are refused before execution. Tool subprocesses get a
    minimal environment.
 4. **Work is always recoverable.** A WIP commit after every tool batch; a green
-   commit only when acceptance passes. Green is the rollback target.
-5. **Partial is a legal terminal state.** A run that cannot finish parks with a
-   recorded reason. Parking is explicit: every remaining subtask blocked, a
-   failure retried past its allowance, or many turns with no passing acceptance.
-   A parked run is `partial`, never `complete`.
+   commit only when acceptance passes. Green is the rollback target, so a
+   destructive command cannot destroy what is already proven.
+5. **Partial is a legal terminal state.** A run that cannot finish says so and
+   lists what is missing and why. Parking is explicit: every remaining subtask
+   blocked, a failure retried past its allowance, or many turns with no passing
+   acceptance. A parked run reports `partial` with the reason, never `complete`.
 6. **Anchors survive compaction.** The requirement, user constraints, and every
-   acceptance check are collected after assembly; any the summary dropped are
-   forced back in as a bounded `[ANCHORS - DO NOT DISCARD]` block.
+   acceptance check are collected from the log and verified after assembly; any
+   that the summary dropped are forced back in.
 7. **Narrative may drift, facts may not.** Summaries are iterative; the fact
-   ledger, failure memory, degradation metrics, and cache numbers come from the
-   log.
+   ledger, failure memory, degradation metrics, and cache numbers are computed
+   from the log.
 
 ## Architecture
 
@@ -49,19 +50,26 @@ core/       pure domain
 
 Enforced by `test/layering.test.ts`: `core` imports no outer layer and no
 `node:` builtins, `runtime` imports no adapter, adapters never cross-import.
+Details: [docs/architecture.md](docs/architecture.md).
 
 ## Commands
 
 ```bash
 npm install
-npm test                  # 169 tests
+npm test                  # 118 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
 npm run demo:repo         # same, inside a real git repo, with checkpoints
-npx tsx src/eval/run.ts   # eval baseline (scripted model, no network)
+npx tsx src/eval/run.ts   # eval baseline over 4 real tasks (scripted model)
 npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /quit
+```
+
+Real model (needs a provider key; without one the fake script is used):
+
+```bash
+PI_PROVIDER=anthropic PI_MODEL=<model-id> ANTHROPIC_API_KEY=... node --import tsx ...
 ```
 
 ## Compaction pipeline
@@ -70,7 +78,8 @@ npm run cli               # <text> | /compact | /status | /eval | /handoff | /qu
    CJK weighs ~1 token/char, ASCII ~1/4. Self-calibrates from observed usage and
    always errs high.
 2. **Offload** — tool output above 4 000 chars goes to the sidecar; the context
-   keeps head + tail + a pointer and the identifiers worth searching.
+   keeps head + tail + a pointer and the identifiers worth searching. This is
+   the single biggest saving in coding work.
 3. **Decide** — pure `decideCompaction`: precompute in the lead window (never
    blocking), swap at the trigger, force one blocking swap if a turn overshoots.
 4. **Precompute** — freeze the watermark synchronously, then three shards
@@ -81,34 +90,44 @@ npm run cli               # <text> | /compact | /status | /eval | /handoff | /qu
    skills index), then the checkpoint + fact ledger + sidecar pointer + verbatim
    user words, then a *volatile block* (task ledger, failure memory, persistent
    memory) immediately before the recent turns, then the raw recent turns.
-   `test/stable-prefix.test.ts` asserts head equality.
-7. **Verify retention** — anchors are collected and checked after assembly;
-   missing ones are re-injected.
-8. **Commit only at a boundary** — precompute whenever helpful, but a swap
-   lands only when a subtask completes, on manual `/compact`, or as an emergency
-   above the usable ceiling. A tool call and its result are never split.
-9. **Recover** — `history_search` and `history_recover` read exact bytes back.
+   Keeping volatile state out of the head is what lets a provider prefix cache
+   hit across turns; `test/stable-prefix.test.ts` asserts head equality.
+   A fitter trims optional material if the window would still be exceeded.
+7. **Recover** — `history_search` and `history_recover` read exact bytes back.
    There is deliberately no model-side `compress`.
+8. **Verify retention** — the requirement, constraints, and acceptance checks are
+   collected as anchors and checked after assembly; missing ones are re-injected
+   as a bounded `[ANCHORS - DO NOT DISCARD]` block.
+9. **Commit only at a boundary** — precompute whenever helpful, but a swap lands
+   only when a subtask completes, on manual `/compact`, or as an emergency above
+   the usable ceiling. A tool call and its result are never split.
 
 ## Stopping without a human
 
-`core/parking.ts` decides when an unattended run may stop trying: every remaining
-subtask blocked, a failure retried past its allowance, or many turns with no
-passing acceptance. A parked run is `partial` with a recorded reason.
+`core/parking.ts` decides when an unattended run may stop trying:
+
+- every remaining subtask is `blocked`
+- the same normalized failure was attempted past its allowance
+- many turns with no passing acceptance run
+
+A parked run is `partial` with a recorded reason, shown in the handoff. It is
+never reported as `complete`.
 
 ## Measuring degradation
 
-`core/metrics.ts` computes from the log alone: repeated reads, repeated
-unresolved errors, identical repeated observations, guard refusals, blocked
-completions, compactions, offloads.
+`core/metrics.ts` computes, from the log alone, the symptoms of lost context:
+repeated reads of the same file, repeated unresolved errors, identical repeated
+observations, guard refusals, blocked completions, compactions, and offloads.
+`npx tsx src/eval/run.ts` prints them per task plus a baseline summary, so a
+harness change can be compared instead of guessed at.
 
-## Acceptance integrity
+Current baseline (scripted model, 4 tasks):
 
-- **Sealed** — digest over requirement + criteria at Gate 0.
-- **Red-first** — the first run must fail, or `initialExpectation: "na"` with a
-  written reason.
-- **Frozen paths** — `frozenPaths` need a revision event.
-- **Tamper detection** — deleted tests, added `skip`/`only`/`xfail`, tautologies.
+```
+tasks=4 completed=3 compactions=1
+repeatedReads=0 repeatedErrors=0
+parked: blocked-then-park (5 iterations instead of hitting the cap)
+```
 
 ## Independent review
 
@@ -119,12 +138,21 @@ own summary is deliberately excluded, and a test asserts that assistant prose
 never reaches it.
 
 A malformed verdict counts as a refusal, never an approval. An *unreachable*
-reviewer is an infrastructure fault: the run stops with `reviewer_unavailable`
-instead of retrying the same completion until the cap.
+reviewer is treated as an infrastructure fault: the run stops with
+`reviewer_unavailable` instead of retrying the same completion until the cap.
+
+## Acceptance integrity
+
+- **Sealed** — digest over requirement + criteria at Gate 0.
+- **Red-first** — the first run must fail, or `initialExpectation: "na"` with a
+  written reason. A refactor declares why; a fix does not get to skip.
+- **Frozen paths** — `frozenPaths` (e.g. `acceptance/`) need a revision event.
+- **Tamper detection** — deleted tests, added `skip`/`only`/`xfail`, and
+  tautological assertions are reported.
 
 ## Status
 
-- 169 tests pass; `tsc --noEmit` clean.
+- 118 tests pass; `tsc --noEmit` clean.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter compiles and its encode/decode path is covered by golden
@@ -141,12 +169,14 @@ instead of retrying the same completion until the cap.
   existence assertions are not parsed.
 - Tamper detection is textual; a determined agent could restructure a test
   file. Red-first is the stronger defence.
-- No repo map yet; tools are path-based exact replacements.
-- Eval tasks are scripted; a real-provider baseline is not yet recorded.
+- No repo map / symbol-level tools yet; edits are path-based exact replacements.
+- No independent reviewer implementation: the port exists, the code does not.
+- No eval baseline over real long tasks.
 
 ## Next steps
 
 1. Run the real-model path with a provider key; record golden transcripts and a
    behavioural eval baseline on 5–10 real long tasks.
-2. Repo map (symbols/imports) and targeted test selection.
-3. Cache miss attribution (TTL vs swap vs model switch).
+2. Independent reviewer over diff + contract + user words only.
+3. Repo map (symbols/imports) and targeted test selection.
+4. Cache miss attribution (TTL vs swap vs model switch).

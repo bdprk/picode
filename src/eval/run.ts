@@ -1,0 +1,177 @@
+/**
+ * Eval runner: run every task and report comparable numbers.
+ *
+ * The point is a baseline you cannot get by reading a transcript: completion,
+ * tokens, compactions, and the degradation counters, all from the event log.
+ * Run with the scripted model to check the harness, or with a real provider to
+ * compare harness changes.
+ *
+ * Usage:
+ *   npx tsx src/eval/run.ts            # scripted model, no network
+ *   PI_PROVIDER=anthropic ... npx tsx src/eval/run.ts --real
+ */
+
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { FakeModel } from "../adapters/fake/fake-model.js";
+import { FakeSummarizer } from "../adapters/fake/fake-summarizer.js";
+import { FileMemoryStore } from "../adapters/fs/memory-store.js";
+import { FileProjectMapSource } from "../adapters/fs/project-map.js";
+import { FileRunLog } from "../adapters/fs/run-log.js";
+import { FileSidecarStore } from "../adapters/fs/sidecar-store.js";
+import { WorkspaceTools } from "../adapters/fs/tools.js";
+import { GitCheckpoints } from "../adapters/process/checkpoints.js";
+import { NodeCommandRunner } from "../adapters/process/command-runner.js";
+import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
+import { defaultGuards, defaultPreToolGuards } from "../app/compose.js";
+import { hasRealModel, resolveModel } from "../app/real-model.js";
+import { DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
+import { measureDegradation, renderMetrics } from "../core/metrics.js";
+import { checkCommand } from "../core/safety.js";
+import type { ModelInfo } from "../core/types.js";
+import { ContractHandler, HistoryHandler, MemoryHandler, SkillHandler, TaskHandler } from "../runtime/handlers.js";
+import { composeSession } from "../runtime/session.js";
+import { ToolRouter } from "../runtime/tool-router.js";
+import { EVAL_TASKS, type EvalTask } from "./tasks.js";
+
+const SCRIPTED_MODEL: ModelInfo = {
+  provider: "scripted",
+  modelId: "scripted-small",
+  contextWindow: 8_000,
+  maxOutputTokens: 800,
+};
+
+const POLICY: CompactionPolicy = {
+  ...DEFAULT_COMPACTION_POLICY,
+  reserveTokens: 800,
+  triggerRatio: 0.7,
+  keepRecentTokens: 1_400,
+  topVerbatimCap: 1_800,
+};
+
+interface TaskResult {
+  id: string;
+  status: string;
+  iterations: number;
+  compactions: number;
+  metrics: ReturnType<typeof measureDegradation>;
+}
+
+function seedRepo(task: EvalTask): string {
+  const repo = mkdtempSync(join(tmpdir(), `eval-${task.id}-`));
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo });
+  for (const [path, content] of Object.entries(task.seed)) {
+    const absolute = join(repo, path);
+    mkdirSync(dirname(absolute), { recursive: true });
+    writeFileSync(absolute, content, "utf8");
+  }
+  // A seed commit so WIP checkpoints have a parent.
+  execFileSync("git", ["add", "-A"], { cwd: repo });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed"], { cwd: repo });
+  return repo;
+}
+
+async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
+  const repo = seedRepo(task);
+  const runner = new NodeCommandRunner(repo, { checkCommand });
+  const log = await FileRunLog.open(join(repo, ".agent", "run.jsonl"));
+  const memory = new FileMemoryStore(join(repo, ".agent", "memory.json"));
+  const sidecar = new FileSidecarStore(join(repo, ".agent", "history"));
+  const skills = { list: async () => [], body: async () => "" };
+
+  const router = new ToolRouter(
+    { log, runId: task.id, clock: Date.now, inner: new WorkspaceTools({ root: repo, runner }) },
+    [
+      new ContractHandler(runner),
+      new TaskHandler(),
+      new MemoryHandler(memory),
+      new SkillHandler(skills),
+      new HistoryHandler(sidecar),
+    ],
+  );
+
+  let modelInfo = SCRIPTED_MODEL;
+  let model;
+  let summarizer;
+  if (useReal) {
+    const chosen = resolveModel();
+    const { getBuiltinModel } = await import("@earendil-works/pi-ai/providers/all");
+    const realModel = getBuiltinModel(chosen.provider as never, chosen.modelId as never);
+    modelInfo = {
+      provider: chosen.provider,
+      modelId: chosen.modelId,
+      contextWindow: realModel.contextWindow,
+      maxOutputTokens: realModel.maxTokens,
+    };
+    const options = { model: realModel };
+    model = new PiModelPort(options);
+    summarizer = new PiSummarizer(options);
+  } else {
+    model = new FakeModel(task.script);
+    summarizer = new FakeSummarizer();
+  }
+
+  const checkpoints = new GitCheckpoints({ root: repo, runner });
+  const session = composeSession({
+    log,
+    memory,
+    sidecar,
+    projectMap: new FileProjectMapSource(repo),
+    skills,
+    runner,
+    summarizer,
+    model,
+    modelInfo,
+    tool: router,
+    policy: POLICY,
+    clock: Date.now,
+    guards: defaultGuards(),
+    preToolGuards: defaultPreToolGuards(),
+    ...((await checkpoints.isRepo()) ? { checkpoints } : {}),
+  });
+
+  const outcome = await session.prompt(task.requirement);
+  return {
+    id: task.id,
+    status: outcome.status,
+    iterations: outcome.iterations,
+    compactions: outcome.compactions,
+    metrics: measureDegradation(log.all()),
+  };
+}
+
+async function main(): Promise<void> {
+  const useReal = process.argv.includes("--real");
+  if (useReal && !hasRealModel()) {
+    console.error("--real requested but no provider key is present (PI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY)");
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(`model: ${useReal ? "real provider" : "scripted"}\n`);
+  const results: TaskResult[] = [];
+  for (const task of EVAL_TASKS) {
+    const result = await runTask(task, useReal);
+    results.push(result);
+    console.log(`[${result.status.padEnd(8)}] ${result.id}`);
+    console.log(`  iterations=${result.iterations} compactions=${result.compactions}`);
+    console.log(`  ${renderMetrics(result.metrics)}`);
+  }
+
+  const completed = results.filter((result) => result.status === "complete").length;
+  const totalCompactions = results.reduce((sum, result) => sum + result.compactions, 0);
+  const repeatedReads = results.reduce((sum, result) => sum + result.metrics.repeatedReads, 0);
+  const repeatedErrors = results.reduce((sum, result) => sum + result.metrics.repeatedErrors, 0);
+
+  console.log("\n=== baseline ===");
+  console.log(`tasks=${results.length} completed=${completed} compactions=${totalCompactions}`);
+  console.log(`repeatedReads=${repeatedReads} repeatedErrors=${repeatedErrors}`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

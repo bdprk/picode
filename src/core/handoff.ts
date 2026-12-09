@@ -1,0 +1,90 @@
+/**
+ * Final report. With no human in the loop, this is the only artifact a person
+ * reads: what was done, what was proven, what was assumed, what is risky.
+ */
+
+import { latestContract } from "./acceptance.js";
+import type { AgentEvent } from "./events.js";
+import { latestLedger } from "./task-ledger.js";
+import { measureDegradation, renderMetrics } from "./metrics.js";
+
+export function buildHandoff(events: readonly AgentEvent[]): string {
+  const contract = latestContract(events);
+  const ledger = latestLedger(events);
+  const completion = [...events].reverse().find((event) => event.type === "run_completed");
+  const checks = [...events].reverse().find((event) => event.type === "acceptance_checked");
+  const compactions = events.filter((event) => event.type === "compaction_committed").length;
+
+  const lines: string[] = ["# Handoff"];
+
+  const status =
+    completion?.type === "run_completed"
+      ? completion.status
+      : "partial (run did not reach a terminal event)";
+  lines.push("", `Status: ${status}`);
+
+  if (contract) {
+    lines.push("", `Requirement: ${contract.requirement}`);
+    const results = checks?.type === "acceptance_checked" ? checks.results : [];
+    const failed = results.filter((result) => !result.ok);
+    lines.push(`Acceptance: ${results.length - failed.length}/${results.length} passed`);
+    for (const result of failed) {
+      lines.push(`- FAILED ${result.id}: ${result.check}`);
+      lines.push(`  output: ${result.output.split("\n").slice(0, 5).join(" / ")}`);
+    }
+    if (contract.assumptions.length > 0) {
+      lines.push("", "Assumptions made without asking:");
+      for (const assumption of contract.assumptions) lines.push(`- ${assumption}`);
+    }
+    if (contract.outOfScope.length > 0) {
+      lines.push("", "Out of scope:");
+      for (const item of contract.outOfScope) lines.push(`- ${item}`);
+    }
+  } else {
+    lines.push("", "Acceptance: no contract was recorded");
+  }
+
+  if (ledger) {
+    const done = ledger.subtasks.filter((subtask) => subtask.status === "done").length;
+    const blocked = ledger.subtasks.filter((subtask) => subtask.status === "blocked");
+    lines.push("", `Subtasks: ${done}/${ledger.subtasks.length} done`);
+    for (const subtask of blocked) {
+      lines.push(`- BLOCKED ${subtask.id}: ${subtask.goal} (${subtask.blockedReason ?? "no reason recorded"})`);
+    }
+    if (ledger.lastGreenCommit) lines.push(`Last green commit: ${ledger.lastGreenCommit}`);
+  }
+
+  const parked = [...events].reverse().find((event) => event.type === "run_parked");
+  if (parked?.type === "run_parked") {
+    lines.push("", `Parked: ${parked.reason}`);
+    if (parked.detail) lines.push(`- ${parked.detail}`);
+  }
+
+  lines.push("", `Compactions: ${compactions}`);
+  lines.push(`Degradation: ${renderMetrics(measureDegradation(events))}`);
+
+  const risks: string[] = [];
+  if (contract && !checks) risks.push("acceptance checks were never executed");
+  if (checks && checks.seq < lastEditSeq(events)) risks.push("acceptance ran before the latest edit");
+  if (contract?.assumptions.length) risks.push("behaviour depends on assumptions listed above");
+  if (risks.length > 0) {
+    lines.push("", "Risks:");
+    for (const risk of risks) lines.push(`- ${risk}`);
+  }
+
+  return lines.join("\n");
+}
+
+function lastEditSeq(events: readonly AgentEvent[]): number {
+  let last = 0;
+  for (const event of events) {
+    if (
+      event.type === "tool_completed" &&
+      event.status === "success" &&
+      (event.name === "edit" || event.name === "write")
+    ) {
+      last = Math.max(last, event.seq);
+    }
+  }
+  return last;
+}
