@@ -23,5 +23,8 @@
   },
   "dependencies": {
     "@earendil-works/pi-ai": "^1.8.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
