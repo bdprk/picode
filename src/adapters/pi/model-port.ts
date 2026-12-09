@@ -227,7 +227,8 @@ Rules:
 4. Never weaken a test to make it pass. Changing an acceptance file needs a recorded reason.
 5. When the summary says detail was compacted away, use history_search and history_recover instead of guessing.
 6. Reply with a final response only when the acceptance checks pass.
-7. The bash tool runs a POSIX shell (Git Bash on Windows), so ls, pwd, and $VAR work; prefer the dedicated read/grep/ls tools over shell exploration.`;
+7. The bash tool runs a POSIX shell (Git Bash on Windows), so ls, pwd, and $VAR work; prefer the dedicated read/grep/ls tools over shell exploration.
+8. The final reply is a short human summary of what changed and which checks passed. Never repeat tool-call syntax in the reply.`;
 
 export interface PiAdapterOptions {
   model: Model<string>;
