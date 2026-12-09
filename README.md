@@ -268,6 +268,7 @@ comparable across harness changes.
 
 Example: [docs/goldens/example-multiply.jsonl](docs/goldens/example-multiply.jsonl)
 with its `.tools` and `.commands` companions.
+Decision record: [docs/adr/0004-golden-transcripts.md](docs/adr/0004-golden-transcripts.md).
 
 ## Repository map
 

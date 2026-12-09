@@ -208,3 +208,18 @@ harness changes.
 The layered golden also replays through the **installed binary** (the shipped
 `docs/goldens/example-multiply.jsonl*`): complete, 1/1 acceptance, 8 iterations,
 exit 0, no provider, no tool execution, no shell.
+
+## Clean-clone CI simulation
+
+A fresh `git clone` of the repository (depth 1), then the workflow's exact steps:
+
+```
+npm ci
+npm run typecheck
+npm test          -> 355 pass, 0 fail
+npm run build
+npm run replay:golden -> complete, 1/1 acceptance, 8 iterations
+```
+
+Exit 0 end to end. The shipped golden replays on a clean checkout with no
+provider key and no network beyond `npm install`.

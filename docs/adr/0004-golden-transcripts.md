@@ -1,0 +1,53 @@
+# ADR 0004: Golden transcripts (record and replay)
+
+Status: accepted
+Date: 2026-12-09
+
+## Context
+
+The behavioural evaluator and the tests are deterministic because the model is
+scripted. That leaves the most important layer — how the harness behaves under a
+*real* model — verifiable only by hand, run by run. A real run cannot be
+repeated: the next provider call may differ, the shell emits timings, a git
+state moves.
+
+There is already a scripted double (`FakeModel`) and a faux provider end to
+end. Neither tells you whether a change to the prompter, the tool schemas, or
+the assembler alters what a real run does.
+
+## Decision
+
+Record a real run at three layers and answer all three from the recording:
+
+| Layer | Recorded under a key of | File |
+|---|---|---|
+| model decisions | SHA-256 of the assembled messages (timestamps/durations normalized in the hash) | `<golden>` |
+| tool observations | tool name + stable argument encoding + per-occurrence counter | `<golden>.tools` |
+| command results | command + per-occurrence counter | `<golden>.commands` |
+
+A tool entry also stores the events the handler appended while executing the
+call (contract record, baseline, acceptance, ledger). A replay re-appends those
+events under the current run id, because handler effects shape the next
+request as much as the observation does.
+
+Replay is strict: a miss at any layer raises `replay_miss`; it never silently
+falls back to the provider or the environment. Timestamps and durations are
+normalized **in the hash only**; what the model reads is unchanged.
+
+A replay reproduces a *trajectory*, not mutations: tools answer from the
+recording, so the replay workspace is not edited. That is the point; it makes
+prompt construction and the evaluator comparable across harness changes.
+
+## Consequences
+
+- CI can run a real-provider transcript with no network, no key, and no shell:
+  `npm run replay:golden` (verified: complete 1/1, 8 turns).
+- A golden breaks when the prompt, tool schemas, or assembly changes. That
+  failure is the regression signal; re-record with `--record` and commit the
+  three files.
+- Goldens are in the repository (about 15 KB per small run). Keep them small and
+  targeted; do not record hour-long runs for CI.
+- A replay is not proof that the code works — acceptance results are replayed,
+  not re-run. Mutation is proven by the normal loop, not by the replay.
+- The in-memory store is the test double; the file store is an operator tool.
+  Keep them behind the same interface so a new layer is recorded once.
