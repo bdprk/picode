@@ -312,14 +312,18 @@ export class SkillHandler implements ToolHandler {
  */
 export class RepoMapHandler implements ToolHandler {
   readonly names = ["repo_map"] as const;
+  private lastEventCount = -1;
 
   constructor(private readonly source?: RepoMapSource) {}
 
   async handle(intent: ToolIntent, ctx: HandlerContext): Promise<Observation> {
-    void ctx;
     if (!this.source) return fail(intent.name, "no repo map configured");
     const query = argString(intent, "query");
-    const refresh = intent.arguments["refresh"] === true;
+    // Any appended event may mean a file changed, so rebuild when the log grew.
+    // Explicit `refresh: true` forces it regardless.
+    const grew = ctx.events().length !== this.lastEventCount;
+    const refresh = intent.arguments["refresh"] === true || grew;
+    this.lastEventCount = ctx.events().length;
     const map = await this.source.get(refresh);
     return ok(intent.name, renderRepoMapQuery(map, query));
   }
@@ -334,6 +338,7 @@ export class RepoMapHandler implements ToolHandler {
  */
 export class TestPlanHandler implements ToolHandler {
   readonly names = ["test_plan"] as const;
+  private lastEventCount = -1;
 
   constructor(private readonly source?: RepoMapSource) {}
 
@@ -360,7 +365,9 @@ export class TestPlanHandler implements ToolHandler {
       }
     }
 
-    const map = await this.source.get();
+    const grew = ctx.events().length !== this.lastEventCount;
+    this.lastEventCount = ctx.events().length;
+    const map = await this.source.get(grew);
     return ok(intent.name, renderTestPlan(selectTests(map, [...changed])));
   }
 }

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { InMemorySidecarStore } from "../src/adapters/fake/in-memory-ports.js";
 import { buildRepoMap, mapFile } from "../src/core/repo-map.js";
 import { InMemoryRunLog } from "../src/runtime/in-memory-log.js";
-import { TestPlanHandler } from "../src/runtime/handlers.js";
+import { RepoMapHandler, TestPlanHandler } from "../src/runtime/handlers.js";
 import { ToolRouter } from "../src/runtime/tool-router.js";
 
 test("test_plan derives changed files from the log and selects matching tests", async () => {
@@ -75,4 +75,20 @@ test("test_plan does not count a failed edit as a change", async () => {
   const result = await router.execute({ name: "test_plan", arguments: {} }, new AbortController().signal);
   assert.ok(result.output.includes("no changed files"));
   void InMemorySidecarStore;
+});
+
+test("the repo map refreshes when the log has grown", async () => {
+  const log = new InMemoryRunLog();
+  let refreshes = 0;
+  const map = buildRepoMap([mapFile("src/a.ts", "export const a = 1;\n")]);
+  const router = new ToolRouter(
+    { log, runId: "t", clock: () => 1 },
+    [new RepoMapHandler({ async get(refresh?: boolean) { if (refresh) refreshes += 1; return map; } })],
+  );
+
+  await router.execute({ name: "repo_map", arguments: {} }, new AbortController().signal);
+  await log.append({ type: "user_message", runId: "t", ts: 1, text: "next turn" });
+  await router.execute({ name: "repo_map", arguments: {} }, new AbortController().signal);
+
+  assert.equal(refreshes, 2, "each query after new events must rebuild");
 });
