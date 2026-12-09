@@ -99,6 +99,15 @@ export class AgentSession {
     this.busy = true;
     try {
       const compacted = await this.options.compaction.compactNow({ reason: "manual", instructions });
+      if (compacted) {
+        // Reset the growth baseline: growth is measured from the post-swap size,
+        // not from the size before the fold.
+        const after = await this.options.contextBuilder.build({
+          events: this.options.log.all(),
+          prefix: this.options.compaction.activePrefix,
+        });
+        this.options.compaction.notePostSwapTokens(after.estimate.tokens);
+      }
       return { compacted, frozenUpTo: this.options.compaction.activePrefix?.frozenUpTo ?? null };
     } finally {
       this.busy = false;
