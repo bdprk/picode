@@ -4,6 +4,7 @@
  */
 
 import type { AgentEvent } from "./events.js";
+import { latestRunStartSeq, scopeToCurrentRun } from "./events.js";
 import { hasContract, latestContract, latestSealSeq } from "./acceptance.js";
 import { auditContract, redFirstEvidence, type SealedContract } from "./acceptance-integrity.js";
 import { checkCommand, checkToolName } from "./safety.js";
@@ -45,7 +46,9 @@ export const requireContractBeforeWork: PreToolGuard = (events, intent) => {
   if (intent.name === "contract_set" || intent.name === "contract_show") return null;
 
   const EXPLORATION = new Set(["read", "ls", "grep", "repo_map", "test_plan", "history_search", "history_recover"]);
-  const toolCalls = events.filter((event) => event.type === "tool_started").length;
+  // Count only this run's calls: an earlier run's exploration must not consume
+  // the new run's allowance before it has done anything.
+  const toolCalls = scopeToCurrentRun(events).filter((event) => event.type === "tool_started").length;
   if (EXPLORATION.has(intent.name) && toolCalls < 6) return null;
 
   return {
@@ -191,8 +194,10 @@ export function requireAcceptancePass(events: readonly AgentEvent[]): GuardViola
   }
 
   // The log is shared across runs in one repository. Acceptance recorded under
-  // an earlier seal says nothing about the current contract.
-  const sealSeq = latestSealSeq(events);
+  // an earlier seal — or in an earlier run — says nothing about the current
+  // tree. A fresh run must prove the current state, even when it believes the
+  // work was already done.
+  const sealSeq = Math.max(latestSealSeq(events), latestRunStartSeq(events));
 
   if (!lastCheck) {
     return {
@@ -204,7 +209,7 @@ export function requireAcceptancePass(events: readonly AgentEvent[]): GuardViola
   if (lastCheck.seq < sealSeq) {
     return {
       code: "acceptance_stale",
-      message: "The contract was sealed after the last acceptance run. Call acceptance_run on the current contract.",
+      message: "Acceptance was last run before the current contract or run started. Call acceptance_run on the current tree.",
     };
   }
 
@@ -243,7 +248,9 @@ export const requireReadBeforeEdit: PreToolGuard = (events, intent) => {
   const path = typeof intent.arguments["path"] === "string" ? intent.arguments["path"] : "";
   if (!path) return null;
 
-  for (const event of events) {
+  // A read from an earlier run in the same repo does not mean the *current*
+  // context has seen the file: only this run's reads and writes count.
+  for (const event of scopeToCurrentRun(events)) {
     if (event.type !== "tool_started") continue;
     const seen = typeof event.input["path"] === "string" ? event.input["path"] : "";
     if (seen !== path) continue;
@@ -262,7 +269,7 @@ export const requireReadBeforeEdit: PreToolGuard = (events, intent) => {
 /** Kept for trace-level auditing over a finished run. */
 export const auditReadBeforeEdit: Guard = (events) => {
   const read = new Set<string>();
-  for (const event of events) {
+  for (const event of scopeToCurrentRun(events)) {
     if (event.type !== "tool_started") continue;
     const path = typeof event.input["path"] === "string" ? event.input["path"] : undefined;
     if (path && event.name === "read") read.add(path);

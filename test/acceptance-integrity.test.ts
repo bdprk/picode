@@ -80,6 +80,20 @@ test("acceptance recorded before a new seal does not satisfy the new contract", 
   assert.equal(verdict?.code, "acceptance_stale");
 });
 
+test("a green from an earlier run does not prove the current run", () => {
+  // A new invocation in the same repo must re-run acceptance even when it
+  // believes nothing changed: the tree may have moved outside the harness.
+  const sealed = sealContract({ requirement: "fix it", criteria });
+  const events: AgentEvent[] = [
+    { runId: "r", seq: 1, ts: 1, type: "run_started", taskId: "old" },
+    contractEvent(2, sealed),
+    checkEvent(3, true),
+    { runId: "r", seq: 4, ts: 4, type: "run_started", taskId: "new" },
+  ];
+  const verdict = requireAcceptancePass(events);
+  assert.equal(verdict?.code, "acceptance_stale");
+});
+
 test("red-first requires the first acceptance run to fail", () => {
   const sealed = sealContract({ requirement: "fix it", criteria });
   const passedFirst = redFirstEvidence([contractEvent(1, sealed), checkEvent(2, true)]);

@@ -113,3 +113,25 @@ test("recent band respects its token budget", () => {
   });
   assert.ok(context.messages.length >= 2, "the middle block is always present");
 });
+test("raw turns from an earlier session are not replayed as current conversation", () => {
+  const meter = new TokenMeter(model);
+  const mixed: AgentEvent[] = [
+    { runId: "session-old-1", seq: 1, ts: 1, type: "run_started", taskId: "old" },
+    { runId: "session-old-1", seq: 2, ts: 2, type: "user_message", text: "old task: fix range" },
+    { runId: "session-old-1", seq: 3, ts: 3, type: "assistant_message", text: "old answer: already fixed" },
+    { runId: "session-new-1", seq: 4, ts: 4, type: "run_started", taskId: "new" },
+    { runId: "session-new-1", seq: 5, ts: 5, type: "user_message", text: "new task: fix multiply" },
+    { runId: "session-new-1", seq: 6, ts: 6, type: "assistant_message", text: "working on it" },
+  ];
+  const context = assembleContext({
+    events: mixed,
+    prefix: null,
+    ledgerText: "",
+    pins: [],
+    budget,
+    meter,
+  });
+  const rendered = context.messages.map((message) => message.content).join("\n");
+  assert.ok(rendered.includes("new task: fix multiply"), "current session turns are present");
+  assert.ok(!rendered.includes("old answer: already fixed"), "an earlier session's prose is not replayed");
+});

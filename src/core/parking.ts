@@ -15,6 +15,7 @@
  */
 
 import type { AgentEvent } from "./events.js";
+import { scopeToCurrentRun } from "./events.js";
 import { latestLedger } from "./task-ledger.js";
 import { latestContract } from "./acceptance.js";
 import { collectFailures } from "./failure-memory.js";
@@ -101,10 +102,14 @@ export function decideParking(
   // an earlier run's edits, checks, and green results must not park a fresh run.
   const scoped = scopeToCurrentRun(events);
 
-  // An untested edit is unverified work, not a stall: give it a chance to run.
+  // An untested edit is unverified work, not a stall — but only while the agent
+  // is still working on it. A model that keeps answering without ever checking
+  // its own edit is stalling, not progressing.
   const lastEdit = lastEditSeq(scoped);
   const lastCheck = lastAcceptanceSeq(scoped);
-  if (lastEdit > lastCheck) return { park: false };
+  if (lastEdit > lastCheck && countTurnsAfter(scoped, lastEdit) < policy.staleTurns) {
+    return { park: false };
+  }
 
   const lastPass = findLastPassingAcceptance(scoped);
   const turnsSince = countTurnsAfter(scoped, lastPass);
@@ -120,15 +125,6 @@ export function decideParking(
   }
 
   return { park: false };
-}
-
-/** Seq of the latest `run_started`; everything before it belongs to earlier runs. */
-function scopeToCurrentRun(events: readonly AgentEvent[]): readonly AgentEvent[] {
-  let start = 0;
-  for (const event of events) {
-    if (event.type === "run_started") start = Math.max(start, event.seq);
-  }
-  return start === 0 ? events : events.filter((event) => event.seq >= start);
 }
 
 function lastEditSeq(events: readonly AgentEvent[]): number {
@@ -168,8 +164,11 @@ function findLastPassingAcceptance(events: readonly AgentEvent[]): number {
 function countTurnsAfter(events: readonly AgentEvent[], seq: number): number {
   let count = 0;
   for (const event of events) {
-    if (event.seq > seq && event.type === "assistant_message") count += 1;
-    if (event.seq > seq && event.type === "tool_started") count += 1;
+    if (event.seq <= seq) continue;
+    // A refused attempt is still an attempt: notes count toward the stall.
+    if (event.type === "assistant_message" || event.type === "tool_started" || event.type === "system_note") {
+      count += 1;
+    }
   }
   return count;
 }

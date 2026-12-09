@@ -81,3 +81,38 @@ export function maxSeq(events: readonly AgentEvent[]): number {
   for (const event of events) if (event.seq > max) max = event.seq;
   return max;
 }
+
+/**
+ * Events of the current run only. The log is append-only and per repository,
+ * so counters that describe one run (tool calls used, files read, rejections)
+ * must start at its latest `run_started` event rather than over everything an
+ * earlier run left behind.
+ */
+/** Seq of the latest `run_started` (0 when the log has none). */
+export function latestRunStartSeq(events: readonly AgentEvent[]): number {
+  let start = 0;
+  for (const event of events) {
+    if (event.type === "run_started") start = Math.max(start, event.seq);
+  }
+  return start;
+}
+
+/**
+ * Session prefix of a run id. Within one process every prompt increments the
+ * run id (`session-abc-1`, `-2`, ...), so the prefix identifies the session;
+ * a different process starts with a different prefix.
+ */
+export function sessionPrefixOf(runId: string): string {
+  const dash = runId.lastIndexOf("-");
+  if (dash <= 0) return runId;
+  const tail = runId.slice(dash + 1);
+  return /^\d+$/.test(tail) ? runId.slice(0, dash) : runId;
+}
+
+export function scopeToCurrentRun(events: readonly AgentEvent[]): readonly AgentEvent[] {
+  let start = 0;
+  for (const event of events) {
+    if (event.type === "run_started") start = Math.max(start, event.seq);
+  }
+  return start === 0 ? events : events.filter((event) => event.seq >= start);
+}

@@ -15,6 +15,7 @@
 import { latestContract, latestSealSeq } from "./acceptance.js";
 import type { SealedContract } from "./acceptance-integrity.js";
 import type { AgentEvent } from "./events.js";
+import { latestRunStartSeq } from "./events.js";
 
 export interface ReviewMaterial {
   userWords: string[];
@@ -36,11 +37,13 @@ export function buildReviewMaterial(events: readonly AgentEvent[], diff: string)
   }
 
   const contract = latestContract(events) as SealedContract | null;
-  const sealSeq = latestSealSeq(events);
+  // Only acceptance recorded for the contract under review — and in the run
+  // being reviewed — is shown. Stale greens would rubber-stamp the verdict.
+  const bound = Math.max(latestSealSeq(events), latestRunStartSeq(events));
 
   let acceptance: ReviewMaterial["acceptance"] = [];
   for (const event of events) {
-    if (event.type === "acceptance_checked" && event.seq > sealSeq) {
+    if (event.type === "acceptance_checked" && event.seq > bound) {
       acceptance = event.results.map((result) => ({ id: result.id, ok: result.ok, output: result.output }));
     }
   }

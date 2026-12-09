@@ -4,6 +4,7 @@
  */
 
 import type { AgentEvent } from "../events.js";
+import { sessionPrefixOf } from "../events.js";
 import { checkRetention, collectAnchors, renderAnchors } from "./retention.js";
 import type { BudgetAllocation } from "./policy.js";
 import type { TokenEstimate } from "../token-meter.js";
@@ -188,6 +189,15 @@ export function assembleContext(input: AssembleInput): AssembledContext {
   const volatileMessage = renderVolatileState(input.staticContext);
   const offloaded = offloadIndexFromEvents(events);
 
+  // Raw turns are replayed for *this* session only. An earlier process that
+  // worked in the same repository is represented by the checkpoint, ledger,
+  // and lessons — not by replayed conversation the model would mistake for
+  // its own current beliefs.
+  const lastStart = [...events].reverse().find((event) => event.type === "run_started");
+  const currentSession = lastStart ? sessionPrefixOf(lastStart.runId) : "";
+  const sessionEvents =
+    currentSession === "" ? events : events.filter((event) => sessionPrefixOf(event.runId) === currentSession);
+
   const bands = { static: 0, topVerbatim: 0, summary: 0, recent: 0, pins: 0, anchors: 0 };
   let forcedAnchors = 0;
   if (staticMessage) bands.static = messageCost(staticMessage);
@@ -251,7 +261,13 @@ export function assembleContext(input: AssembleInput): AssembledContext {
     bands.pins = pins.length > 0 ? anchor(pins.join("\n")) : 0;
     bands.summary = anchor(middle);
 
-    const recentEvents = events.filter((event) => event.seq > prefix.frozenUpTo);
+    // Raw turns are replayed for *this* session only. An earlier process that
+    // worked in the same repository is represented by the checkpoint, ledger,
+    // and lessons — not by replayed conversation the model would mistake for
+    // its own current beliefs.
+    const lastStart = [...events].reverse().find((event) => event.type === "run_started");
+    const currentSession = lastStart ? sessionPrefixOf(lastStart.runId) : "";
+    const recentEvents = sessionEvents.filter((event) => event.seq > prefix.frozenUpTo);
     const recentMessages = recentEvents
       .map((event) => eventToMessage(event, offloaded))
       .filter((message): message is Message => message !== null);
@@ -295,7 +311,7 @@ export function assembleContext(input: AssembleInput): AssembledContext {
     return { ...fitted, forcedAnchors };
   }
 
-  const allMessages = events
+  const allMessages = sessionEvents
     .map((event) => eventToMessage(event, offloaded))
     .filter((message): message is Message => message !== null);
   const recent = takeFromNewest(allMessages, budget.usableTokens - bands.static, messageCost);

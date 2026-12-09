@@ -5,6 +5,7 @@
 
 import { latestContract, latestSealSeq } from "./acceptance.js";
 import type { AgentEvent } from "./events.js";
+import { scopeToCurrentRun } from "./events.js";
 import { latestLedger } from "./task-ledger.js";
 import { measureDegradation, renderMetrics } from "./metrics.js";
 
@@ -17,10 +18,8 @@ export function buildHandoff(
   const contract = latestContract(events);
   const ledger = latestLedger(events);
   // The log is per repository and append-only: this report is about the latest
-  // run only, so everything terminal is scoped from the last `run_started`.
-  const lastStart = [...events].reverse().find((event) => event.type === "run_started");
-  const runSeq = lastStart?.seq ?? 0;
-  const scoped = events.filter((event) => event.seq >= runSeq);
+  // run only, so everything terminal is scoped to the current run.
+  const scoped = scopeToCurrentRun(events);
   const completion = [...scoped].reverse().find((event) => event.type === "run_completed");
   const failure = [...scoped].reverse().find((event) => event.type === "run_failed");
   const sealSeq = latestSealSeq(events);
