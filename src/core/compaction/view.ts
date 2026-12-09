@@ -56,6 +56,8 @@ export interface StaticContext {
   ledger?: string;
   /** Ongoing unresolved failures, so the model stops repeating itself. */
   failures?: string;
+  /** Evidence from earlier runs in this repository. */
+  lessons?: string;
 }
 
 export interface AssembleInput {
@@ -97,6 +99,7 @@ function renderVolatileState(context: StaticContext | undefined): Message | null
   const parts: string[] = [];
   if (context.ledger?.trim()) parts.push(context.ledger.trim());
   if (context.failures?.trim()) parts.push("", context.failures.trim());
+  if (context.lessons?.trim()) parts.push("", context.lessons.trim());
   if (context.memory?.trim()) parts.push("", "[PERSISTENT MEMORY]", context.memory.trim());
   if (parts.length === 0) return null;
   return { role: "system", content: parts.join("\n") };

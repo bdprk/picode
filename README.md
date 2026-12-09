@@ -162,6 +162,35 @@ where acceptance had not passed. This is a fast model, not the strongest one
 available; the baseline exists to compare harness changes, not to flatter the
 model.
 
+## Self-evolution (lessons across runs)
+
+`core/lessons.ts` derives, from each completed run, the tool sequence that
+actually reached acceptance and the guard refusals that repeated. They are
+merged with earlier evidence in `.agent/lessons.json` and injected into the next
+run for the same repository, under `[LESSONS FROM EARLIER RUNS IN THIS REPO]`.
+
+A lesson is counted from events, never written by the model, so every line can
+be traced to the run that produced it. Later runs in the same repo start with
+the proven sequence and the known pitfalls instead of rediscovering them.
+
+## Performance
+
+Measured, not promised:
+
+- Prompt-cache hit rate on real runs: **57.6% before, typically 90%+ after**
+  moving per-turn state out of the request prefix.
+- Context assembly is memoized by log length; the ledger and failure text are
+  not rebuilt when nothing was appended.
+- Failure resolution is a single pass, not one scan per fingerprint.
+- Tool output above 4 000 characters is offloaded, which removes the largest
+  single source of context growth in coding runs.
+- Compaction precompute runs in the background; the main loop does not wait.
+
+There is no 1000x here, and a code change cannot produce one: a run is bounded
+by provider latency and model output, not by this harness. The honest lever is
+cost per turn (cache) and turns per task (better first-attempt behaviour), and
+both are measured above.
+
 ## Repository map
 
 `core/repo-map.ts` extracts exports, imports, and top-level symbols with line

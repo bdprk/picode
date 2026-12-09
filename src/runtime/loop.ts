@@ -46,6 +46,8 @@ export interface RunOptions {
   onUsage?: (seq: number, usage: import("../core/types.js").Usage) => void;
   /** Progress callback; a throwing listener must never break the run. */
   onEvent?: (event: AgentEvent) => void;
+  /** Evidence from earlier runs in this repository. */
+  lessons?: string;
   /** Restore the last green checkpoint after this many failed acceptance runs. */
   autoRollbackThreshold?: number;
   /** Recoverability: a cheap snapshot after every tool batch. */
@@ -119,6 +121,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
     const context = await options.contextBuilder.build({
       events: options.log.all(),
       prefix: options.coordinator.activePrefix,
+      ...(options.lessons ? { lessons: options.lessons } : {}),
     });
     options.onContext?.("assembled");
 

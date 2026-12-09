@@ -30,6 +30,8 @@ export interface ContextBuilderDeps {
 export interface BuildInput {
   events: readonly AgentEvent[];
   prefix: import("../core/compaction/view.js").CompactedPrefix | null;
+  /** Evidence from earlier runs in this repository. */
+  lessons?: string;
 }
 
 export class ContextBuilder {
@@ -68,7 +70,7 @@ export class ContextBuilder {
       pins: pinsFromLedger(factLedger),
       budget,
       meter: this.deps.meter,
-      staticContext: await this.staticContext(events),
+      staticContext: { ...(await this.staticContext(events)), ...(input.lessons ? { lessons: input.lessons } : {}) },
     });
   }
 

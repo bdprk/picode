@@ -11,6 +11,7 @@ import { extractLedger, pinsFromLedger, renderLedger as renderFactLedger } from 
 import { assembleContext } from "../core/compaction/view.js";
 import { evaluateTrace, type TraceReport } from "../core/eval.js";
 import { collectFailures } from "../core/failure-memory.js";
+import { deriveLessons, mergeLessons, renderLessons } from "../core/lessons.js";
 import { countSwaps } from "../core/cache-meter.js";
 import { auditCache, renderCacheAudit, type CacheAudit, type CacheObservation } from "../core/cache-audit.js";
 import type { Guard, PreToolGuard } from "../core/guard.js";
@@ -45,6 +46,8 @@ export interface SessionOptions {
   maxIterations?: number;
   autoRollbackThreshold?: number;
   onEvent?: (event: import("../core/events.js").AgentEvent) => void;
+  /** Repository-scoped lessons store; when present, lessons feed the context. */
+  lessons?: import("../core/lessons.js").LessonsStore;
 }
 
 export class AgentSession {
@@ -52,16 +55,30 @@ export class AgentSession {
   /** A session owns one log; concurrent prompts would interleave its events. */
   private busy = false;
   private listener: ((event: import("../core/events.js").AgentEvent) => void) | undefined;
+  private lessonsCache: import("../core/lessons.js").Lesson[] = [];
   private readonly cacheObservations: CacheObservation[] = [];
   private readonly usageTotals = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUSD: 0 };
 
   constructor(private readonly options: SessionOptions) {}
 
   /** Prompts share one meter so calibration is not lost between runs. */
+  private async loadLessons(): Promise<void> {
+    if (!this.options.lessons) return;
+    this.lessonsCache = await this.options.lessons.load();
+  }
+
+  private async learnFromRun(outcome: RunOutcome): Promise<void> {
+    if (!this.options.lessons || outcome.status !== "complete") return;
+    const lessons = deriveLessons(this.options.log.all());
+    if (lessons.length === 0) return;
+    this.lessonsCache = mergeLessons(this.lessonsCache, lessons);
+    await this.options.lessons.save(this.lessonsCache);
+  }
   async prompt(text: string, runId?: string): Promise<RunOutcome> {
     if (this.busy) throw new Error("session_busy: a prompt is already running in this session");
     this.busy = true;
     try {
+      await this.loadLessons();
       return await this.runPrompt(text, runId);
     } finally {
       this.busy = false;
@@ -71,7 +88,7 @@ export class AgentSession {
   private async runPrompt(text: string, runId?: string): Promise<RunOutcome> {
     this.runCounter += 1;
     const task: Task = { id: `task-${this.runCounter}`, prompt: text };
-    return runAgent({
+    const outcome = await runAgent({
       runId: runId ?? `${this.options.runId}-${this.runCounter}`,
       task,
       model: this.options.model,
@@ -100,7 +117,16 @@ export class AgentSession {
       ...(this.options.timeoutMs ? { timeoutMs: this.options.timeoutMs } : {}),
       onUsage: (seq, usage) => this.observeUsage(seq, usage),
       ...(this.options.checkpoints ? { checkpoints: this.options.checkpoints } : {}),
+      ...(this.options.lessons ? { lessons: this.lessonsText() } : {}),
     });
+    await this.learnFromRun(outcome);
+    return outcome;
+  }
+
+  /** Lessons from earlier runs in this repository, rendered for the model. */
+  private lessonsText(): string | undefined {
+    if (!this.options.lessons) return undefined;
+    return renderLessons(this.lessonsCache);
   }
 
   /** Attach a progress listener; it never affects execution. */
@@ -314,6 +340,7 @@ export function composeSession(
     preToolGuards: ports.preToolGuards,
     reviewer: ports.reviewer,
     ...(ports.checkpoints ? { checkpoints: ports.checkpoints } : {}),
+    ...(ports.lessons ? { lessons: ports.lessons } : {}),
     ...(ports.maxToolCalls ? { maxToolCalls: ports.maxToolCalls } : {}),
     ...(ports.timeoutMs ? { timeoutMs: ports.timeoutMs } : {}),
     ...(ports.maxIterations ? { maxIterations: ports.maxIterations } : {}),

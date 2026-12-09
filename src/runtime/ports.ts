@@ -154,6 +154,8 @@ export interface SessionPorts {
   skills: SkillSource;
   /** Preloaded metadata; if absent composeSession loads it asynchronously. */
   skillsIndex?: readonly SkillMeta[];
+  /** Repository-scoped lessons from earlier runs. */
+  lessons?: import("../core/lessons.js").LessonsStore;
   runner: CommandRunner;
   summarizer: SummarizerPort;
   model: ModelPort;

@@ -20,6 +20,7 @@ import { FileMemoryStore } from "../adapters/fs/memory-store.js";
 import { FileProjectMapSource } from "../adapters/fs/project-map.js";
 import { FileRunLog } from "../adapters/fs/run-log.js";
 import { FileSidecarStore } from "../adapters/fs/sidecar-store.js";
+import { FileLessonsStore } from "../adapters/fs/lessons-store.js";
 import { FileSkillSource } from "../adapters/fs/skill-source.js";
 import { WorkspaceTools, workspacePathChecker } from "../adapters/fs/tools.js";
 import { FileRepoMap } from "../adapters/fs/repo-map.js";
@@ -205,6 +206,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
   const log = await FileRunLog.open(join(config.cwd, ".agent", "run.jsonl"));
   const memory = new FileMemoryStore(join(config.cwd, ".agent", "memory.json"));
   const sidecar = new FileSidecarStore(join(config.cwd, ".agent", "history"));
+  const lessons = new FileLessonsStore(join(config.cwd, ".agent", "lessons.json"));
   const skills = config.skillsDir ? new FileSkillSource(config.skillsDir) : { list: async () => [], body: async () => "" };
   const skillsIndex = await skills.list();
   const runner = new NodeCommandRunner(config.cwd, commandPolicy);
@@ -239,6 +241,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     skills,
     skillsIndex,
     runner,
+    lessons,
     summarizer: new PiSummarizer(adapterOptions),
     model: new PiModelPort(adapterOptions),
     modelInfo,

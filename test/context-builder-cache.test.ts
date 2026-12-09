@@ -62,3 +62,16 @@ test("a failure appears in the volatile block and disappears once resolved", asy
   const after = await b.build({ events: resolved, prefix: null });
   assert.ok(!after.messages.some((message) => message.content.includes("FAILURE MEMORY")));
 });
+
+test("lessons from earlier runs are injected into the assembled context", async () => {
+  const b = builder();
+  const context = await b.build({
+    events,
+    prefix: null,
+    lessons: "[LESSONS FROM EARLIER RUNS IN THIS REPO]\n- (pattern, seen 2x) contract_set -> read -> edit",
+  });
+  assert.ok(
+    context.messages.some((message) => message.content.includes("[LESSONS FROM EARLIER RUNS")),
+    "lessons must reach the model",
+  );
+});
