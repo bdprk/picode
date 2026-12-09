@@ -217,3 +217,56 @@ test("duration lines and ISO timestamps normalize in the hash; content does not"
   assert.equal(stableForHash("at 2026-12-09T10:00:00Z"), stableForHash("at 2026-12-10T11:22:33.123Z"));
   assert.notEqual(stableForHash("multiply"), stableForHash("add"));
 });
+
+test("a recorded compaction replays its summaries into the same checkpoint", async () => {
+  const { InMemorySummaryStore, RecordedSummarizerPort } = await import("../src/adapters/replay/recorded-summarizer.js");
+  const { FakeSummarizer } = await import("../src/adapters/fake/fake-summarizer.js");
+  const { CompactionService } = await import("../src/runtime/compaction-service.js");
+  const { InMemoryRunLog } = await import("../src/runtime/in-memory-log.js");
+  const { InMemorySidecarStore } = await import("../src/adapters/fake/in-memory-ports.js");
+  const { allocateBudget, DEFAULT_COMPACTION_POLICY } = await import("../src/core/compaction/policy.js");
+
+  const budget = allocateBudget({ contextWindow: 100_000, maxOutputTokens: 4_000 }, DEFAULT_COMPACTION_POLICY);
+  const store = new InMemorySummaryStore();
+
+  async function build(wrap: (inner: never) => never) {
+    const log = new InMemoryRunLog();
+    for (let i = 1; i <= 6; i++) {
+      await log.append({ type: "user_message", runId: "r", ts: i, text: `message ${i}` });
+    }
+    const service = new CompactionService({
+      runId: "r",
+      log,
+      budget,
+      policy: DEFAULT_COMPACTION_POLICY,
+      summarizer: wrap(new FakeSummarizer() as never),
+      sidecar: new InMemorySidecarStore(),
+      clock: () => 1,
+    });
+    const ok = await service.compactNow({ reason: "manual" });
+    const committed = [...log.all()].reverse().find((event) => event.type === "compaction_committed");
+    return { ok, summary: committed?.type === "compaction_committed" ? committed.summary : "" };
+  }
+
+  const recorded = await build((inner) => new RecordedSummarizerPort(inner as never, store, { mode: "record" }) as never);
+  let innerCalls = 0;
+  const replayed = await build(
+    () =>
+      new RecordedSummarizerPort(
+        {
+          async summarize() {
+            innerCalls += 1;
+            throw new Error("no");
+          },
+        } as never,
+        store,
+        { mode: "replay" },
+      ) as never,
+  );
+
+  assert.equal(recorded.ok, true);
+  assert.equal(replayed.ok, true);
+  assert.equal(innerCalls, 0);
+  assert.ok(recorded.summary.length > 0);
+  assert.equal(replayed.summary, recorded.summary);
+});
