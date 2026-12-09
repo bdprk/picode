@@ -58,14 +58,25 @@ const script: ScriptStep[] = [
   { kind: "respond", text: "done: add() now adds; red first, then green; checkpointed" },
 ];
 
+/** Ambient GIT_CONFIG_* vars can be malformed on some machines; strip them. */
+function gitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (/^GIT_CONFIG_(COUNT|KEY|VALUE)_/.test(key)) delete env[key];
+  }
+  env.GIT_CONFIG_COUNT = "0";
+  return env;
+}
+
 async function main(): Promise<void> {
   const repo = mkdtempSync(join(tmpdir(), "pi-repo-demo-"));
-  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo });
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo, env: gitEnv() });
   mkdirSync(join(repo, "src"), { recursive: true });
   writeFileSync(join(repo, "src", "math.cjs"), source, "utf8");
-  execFileSync("git", ["add", "-A"], { cwd: repo });
+  execFileSync("git", ["add", "-A"], { cwd: repo, env: gitEnv() });
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "add buggy add"], {
     cwd: repo,
+    env: gitEnv(),
   });
 
   const { session, log, checkpoints } = await buildAutonomousSession({
@@ -102,7 +113,7 @@ async function main(): Promise<void> {
   console.log(readFileSync(join(repo, "src", "math.cjs"), "utf8"));
   console.log("git log:");
   console.log(
-    execFileSync("git", ["log", "--oneline"], { cwd: repo }).toString(),
+    execFileSync("git", ["log", "--oneline"], { cwd: repo, env: gitEnv() }).toString(),
   );
 }
 

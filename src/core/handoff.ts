@@ -8,7 +8,11 @@ import type { AgentEvent } from "./events.js";
 import { latestLedger } from "./task-ledger.js";
 import { measureDegradation, renderMetrics } from "./metrics.js";
 
-export function buildHandoff(events: readonly AgentEvent[], cacheLine?: string): string {
+export function buildHandoff(
+  events: readonly AgentEvent[],
+  cacheLine?: string,
+  checkpoints?: ReadonlyArray<{ kind: "wip" | "green"; sha: string; label: string }>,
+): string {
   const contract = latestContract(events);
   const ledger = latestLedger(events);
   const completion = [...events].reverse().find((event) => event.type === "run_completed");
@@ -63,6 +67,13 @@ export function buildHandoff(events: readonly AgentEvent[], cacheLine?: string):
   lines.push("", `Compactions: ${compactions}`);
   lines.push(`Degradation: ${renderMetrics(measureDegradation(events))}`);
   if (cacheLine) lines.push(`Cache: ${cacheLine}`);
+  if (checkpoints && checkpoints.length > 0) {
+    const greens = checkpoints.filter((record) => record.kind === "green");
+    lines.push(
+      `Checkpoints: ${checkpoints.length} total, ${greens.length} green` +
+        (greens.length > 0 ? `; last green ${greens[greens.length - 1]?.sha.slice(0, 8)}` : ""),
+    );
+  }
 
   const risks: string[] = [];
   if (contract && !checks) risks.push("acceptance checks were never executed");

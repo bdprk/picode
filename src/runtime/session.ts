@@ -168,7 +168,11 @@ export class AgentSession {
   }
 
   handoff(): string {
-    return buildHandoff(this.options.log.all(), this.cacheAuditLine());
+    return buildHandoff(
+      this.options.log.all(),
+      this.cacheAuditLine(),
+      this.options.checkpoints?.history(),
+    );
   }
 }
 

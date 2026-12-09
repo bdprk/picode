@@ -99,3 +99,19 @@ test("cache line reports ratio, samples, and repay cost", () => {
   assert.ok(line.includes("96.5%"));
   assert.ok(line.includes("12000 tokens"));
 });
+test("failure records show what was actually tried", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "tool_started", toolCallId: "a", name: "bash", input: { command: "npm test -- --watch" } },
+    { ...seq(2), type: "tool_completed", toolCallId: "a", name: "bash", status: "error", output: "E_SAME: boom at a.ts:1", durationMs: 1 },
+    { ...seq(3), type: "tool_started", toolCallId: "b", name: "bash", input: { command: "npm test -- --runInBand" } },
+    { ...seq(4), type: "tool_completed", toolCallId: "b", name: "bash", status: "error", output: "E_SAME: boom at a.ts:9", durationMs: 1 },
+  ];
+
+  const records = collectFailures(events);
+  assert.equal(records.length, 1);
+  assert.deepEqual(records[0]?.approaches, ["npm test -- --watch", "npm test -- --runInBand"]);
+
+  const text = renderFailures(records);
+  assert.ok(text.includes("tried:"));
+  assert.ok(text.includes("--watch"));
+});

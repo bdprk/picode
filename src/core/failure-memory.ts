@@ -70,24 +70,42 @@ export function fingerprintFailure(toolName: string, output: string): FailureFin
   return { key: `${toolName}:${code}:${message}`, code, toolName, message };
 }
 
+/** Short description of what was attempted, for the failure record. */
+function describeAttempt(name: string, input: Record<string, unknown> | undefined): string {
+  if (!input) return name;
+  const command = typeof input["command"] === "string" ? input["command"] : undefined;
+  if (command) return command.slice(0, 160);
+  const path = typeof input["path"] === "string" ? input["path"] : undefined;
+  if (path) return `${name} ${path}`;
+  const keys = Object.keys(input);
+  return keys.length > 0 ? `${name} ${JSON.stringify(input).slice(0, 140)}` : name;
+}
+
 /** Fold every failed tool result in the log into a fingerprint history. */
 export function collectFailures(events: readonly AgentEvent[]): FailureRecord[] {
   const records = new Map<string, FailureRecord>();
+  const attemptsByCall = new Map<string, string>();
 
   for (const event of events) {
+    if (event.type === "tool_started") {
+      attemptsByCall.set(event.toolCallId, describeAttempt(event.name, event.input));
+      continue;
+    }
     if (event.type !== "tool_completed" || event.status !== "error") continue;
     const print = fingerprintFailure(event.name, event.output);
+    const approach = attemptsByCall.get(event.toolCallId) ?? event.name;
     const existing = records.get(print.key);
     if (existing) {
       existing.attempts += 1;
       existing.lastSeq = event.seq;
+      if (!existing.approaches.includes(approach)) existing.approaches.push(approach);
     } else {
       records.set(print.key, {
         ...print,
         attempts: 1,
         firstSeq: event.seq,
         lastSeq: event.seq,
-        approaches: [],
+        approaches: [approach],
         resolved: false,
       });
     }
@@ -129,8 +147,9 @@ export function renderFailures(records: readonly FailureRecord[], maxItems = 6):
   if (unresolved.length === 0) return "";
   const lines = ["[FAILURE MEMORY]"];
   for (const record of unresolved.slice(0, maxItems)) {
+    const tried = record.approaches.length > 0 ? ` | tried: ${record.approaches.slice(0, 3).join(" / ")}` : "";
     lines.push(
-      `- ${record.code} via ${record.toolName} x${record.attempts} (seq ${record.firstSeq}-${record.lastSeq}): ${record.message.slice(0, 160)}`,
+      `- ${record.code} via ${record.toolName} x${record.attempts} (seq ${record.firstSeq}-${record.lastSeq}): ${record.message.slice(0, 160)}${tried}`,
     );
   }
   lines.push("Do not repeat these attempts; change approach or mark the subtask blocked.");

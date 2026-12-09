@@ -18,6 +18,8 @@ export interface ScriptStep {
 
 export class FakeModel implements ModelPort {
   private step = 0;
+  /** Simulated cache state: the previous request's context size. */
+  private previousTotal = 0;
 
   constructor(private readonly script: readonly ScriptStep[]) {}
 
@@ -56,6 +58,20 @@ export class FakeModel implements ModelPort {
     const step = this.script[Math.max(0, this.step - 1)];
     const perUnit = step?.tokensPerUnit ?? 1.4;
     // Provider-style count derived from real characters, not our units.
-    return { totalTokens: Math.ceil(context.estimate.tokens * perUnit) };
+    const total = Math.ceil(context.estimate.tokens * perUnit);
+
+    // Simulate a warm prompt cache: most of a stable prefix is served from
+    // cache, the tail is new. Without this the demo can only ever report
+    // "no cache data", which hides the audit machinery.
+    const cached = this.previousTotal > 0 ? Math.floor(Math.min(this.previousTotal, total) * 0.92) : 0;
+    this.previousTotal = total;
+
+    return {
+      inputTokens: Math.max(0, total - cached),
+      outputTokens: 24,
+      cacheReadTokens: cached,
+      cacheWriteTokens: cached > 0 ? Math.floor((total - cached) * 0.1) : total,
+      totalTokens: total,
+    };
   }
 }
