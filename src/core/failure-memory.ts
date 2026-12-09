@@ -111,16 +111,18 @@ export function collectFailures(events: readonly AgentEvent[]): FailureRecord[] 
     }
   }
 
-  // A failure is "resolved" when the same tool later succeeds on a similar input.
+  // A failure is "resolved" when the same tool later succeeds. Collect the last
+  // success per tool in one pass: checking every record against the whole log
+  // would be quadratic on a long session.
+  const lastSuccessByTool = new Map<string, number>();
+  for (const event of events) {
+    if (event.type === "tool_completed" && event.status === "success") {
+      lastSuccessByTool.set(event.name, event.seq);
+    }
+  }
   for (const record of records.values()) {
-    const later = events.find(
-      (event) =>
-        event.type === "tool_completed" &&
-        event.status === "success" &&
-        event.name === record.toolName &&
-        event.seq > record.lastSeq,
-    );
-    record.resolved = later !== undefined;
+    const lastSuccess = lastSuccessByTool.get(record.toolName);
+    record.resolved = lastSuccess !== undefined && lastSuccess > record.lastSeq;
   }
 
   return [...records.values()].sort((a, b) => b.lastSeq - a.lastSeq);
