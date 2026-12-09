@@ -74,14 +74,36 @@ test("a resolved failure never parks", () => {
   assert.equal(decideParking(events).park, false);
 });
 
-test("stale turns with no passing acceptance park the run", () => {
-  const events: AgentEvent[] = [];
-  for (let i = 1; i <= DEFAULT_PARK_POLICY.staleTurns + 1; i++) {
+test("stale turns with a contract but no passing acceptance park the run", () => {
+  const events: AgentEvent[] = [
+    {
+      ...seq(1),
+      type: "contract_recorded",
+      contract: {
+        requirement: "x",
+        criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }],
+        assumptions: [],
+        outOfScope: [],
+        seal: "s",
+        initialExpectation: "red",
+        frozenPaths: [],
+      },
+    },
+  ];
+  for (let i = 2; i <= DEFAULT_PARK_POLICY.staleTurns + 3; i++) {
     events.push({ ...seq(i), type: "tool_started", toolCallId: `t${i}`, name: "bash", input: { command: "npm test" } });
   }
   const decision = decideParking(events);
   assert.equal(decision.park, true);
   assert.equal(decision.reason, "no_progress");
+});
+
+test("an investigative task with no contract is never parked for staleness", () => {
+  const events: AgentEvent[] = [];
+  for (let i = 1; i <= DEFAULT_PARK_POLICY.staleTurns + 10; i++) {
+    events.push({ ...seq(i), type: "tool_started", toolCallId: `t${i}`, name: "read", input: { path: "a.ts" } });
+  }
+  assert.equal(decideParking(events).park, false);
 });
 
 test("parking message names the reason and detail", () => {

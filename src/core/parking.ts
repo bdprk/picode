@@ -16,6 +16,7 @@
 
 import type { AgentEvent } from "./events.js";
 import { latestLedger } from "./task-ledger.js";
+import { latestContract } from "./acceptance.js";
 import { collectFailures } from "./failure-memory.js";
 
 export type ParkReason = "all_blocked" | "failure_exhausted" | "review_exhausted" | "no_progress";
@@ -90,7 +91,10 @@ export function decideParking(
     };
   }
 
-  // 3. No progress: no acceptance pass in the last N turns.
+  // 3. No progress: no acceptance pass in the last N turns. Only meaningful
+  // when a contract exists — an investigative task with no acceptance checks is
+  // allowed to take as long as it needs.
+  if (!latestContract(events)) return { park: false };
   const lastPass = findLastPassingAcceptance(events);
   const turnsSince = countTurnsAfter(events, lastPass);
   if (turnsSince >= policy.staleTurns) {
