@@ -1,0 +1,24 @@
+{
+  "name": "pi-context-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent core and runtime with recoverable context compaction",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test --import tsx test/*.test.ts",
+    "demo": "tsx src/demo.ts",
+    "demo:long-task": "tsx src/demo-long-task.ts",
+    "demo:repo": "tsx src/demo-repo.ts",
+    "cli": "tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "tsx": "4.19.2",
+    "typescript": "5.7.2"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "^1.8.0"
+  }
+}
