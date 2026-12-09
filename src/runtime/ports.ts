@@ -49,6 +49,11 @@ export interface ProjectMapSource {
   load(): Promise<string | undefined>;
 }
 
+/** A cache-stable index of symbols and imports, queried on demand. */
+export interface RepoMapSource {
+  get(refresh?: boolean): Promise<import("../core/repo-map.js").RepoMap>;
+}
+
 export interface SkillSource {
   list(): Promise<readonly SkillMeta[]>;
   body(meta: SkillMeta): Promise<string>;

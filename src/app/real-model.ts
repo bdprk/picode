@@ -19,13 +19,22 @@ import { FileRunLog } from "../adapters/fs/run-log.js";
 import { FileSidecarStore } from "../adapters/fs/sidecar-store.js";
 import { FileSkillSource } from "../adapters/fs/skill-source.js";
 import { WorkspaceTools } from "../adapters/fs/tools.js";
+import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
 import { PiReviewer } from "../adapters/pi/reviewer.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { checkCommand } from "../core/safety.js";
 import { DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
 import type { ModelInfo } from "../core/types.js";
-import { TaskHandler, ContractHandler, HistoryHandler, MemoryHandler, SkillHandler, type ToolHandler } from "../runtime/handlers.js";
+import {
+  TaskHandler,
+  ContractHandler,
+  HistoryHandler,
+  MemoryHandler,
+  RepoMapHandler,
+  SkillHandler,
+  type ToolHandler,
+} from "../runtime/handlers.js";
 import { composeSession, type AgentSession } from "../runtime/session.js";
 import { ToolRouter } from "../runtime/tool-router.js";
 import { defaultGuards, defaultPreToolGuards } from "./compose.js";
@@ -101,7 +110,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
 
   const router = new ToolRouter(
     { log, runId: "session", clock: Date.now, inner: new WorkspaceTools({ root: config.cwd, runner }) },
-    buildHandlersWith({ runner, memory, skills, sidecar }),
+    buildHandlersWith({ runner, memory, skills, sidecar, repoMap: new FileRepoMap(config.cwd) }),
   );
 
   const session = composeSession({
@@ -137,6 +146,7 @@ function buildHandlersWith(deps: {
   memory: import("../runtime/ports.js").MemoryStore;
   skills: import("../runtime/ports.js").SkillSource;
   sidecar: import("../runtime/ports.js").SidecarStore;
+  repoMap: import("../runtime/ports.js").RepoMapSource;
 }): ToolHandler[] {
   return [
     new ContractHandler(deps.runner),
@@ -144,6 +154,7 @@ function buildHandlersWith(deps: {
     new MemoryHandler(deps.memory),
     new SkillHandler(deps.skills),
     new HistoryHandler(deps.sidecar),
+    new RepoMapHandler(deps.repoMap),
   ];
 }
 

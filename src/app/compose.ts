@@ -17,6 +17,7 @@ import { FileSidecarStore } from "../adapters/fs/sidecar-store.js";
 import { FileSkillSource } from "../adapters/fs/skill-source.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { WorkspaceTools } from "../adapters/fs/tools.js";
+import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { checkCommand } from "../core/safety.js";
 import { DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
@@ -30,7 +31,15 @@ import {
   type Guard,
   type PreToolGuard,
 } from "../core/guard.js";
-import { TaskHandler, ContractHandler, HistoryHandler, MemoryHandler, SkillHandler, type ToolHandler } from "../runtime/handlers.js";
+import {
+  TaskHandler,
+  ContractHandler,
+  HistoryHandler,
+  MemoryHandler,
+  RepoMapHandler,
+  SkillHandler,
+  type ToolHandler,
+} from "../runtime/handlers.js";
 import type { ModelInfo, SessionPorts, ToolPort } from "../runtime/ports.js";
 import { composeSession, type AgentSession } from "../runtime/session.js";
 import { ToolRouter } from "../runtime/tool-router.js";
@@ -70,9 +79,10 @@ export async function buildAutonomousSession(config: SessionConfig): Promise<Ass
   const sidecar = new FileSidecarStore(join(config.cwd, ".agent", "history"));
   // Real tools by default: a demo that cannot touch disk proves nothing.
   const inner = config.tool ?? new WorkspaceTools({ root: config.cwd, runner });
+  const repoMap = new FileRepoMap(config.cwd);
   const router = new ToolRouter(
     { log, runId: "session", clock: Date.now, inner },
-    buildHandlers({ runner, memory, skills, sidecar }),
+    buildHandlers({ runner, memory, skills, sidecar, repoMap }),
   );
 
   const ports: SessionPorts = {
@@ -109,6 +119,7 @@ export function buildHandlers(deps: {
   memory?: import("../runtime/ports.js").MemoryStore;
   skills?: import("../runtime/ports.js").SkillSource;
   sidecar?: import("../runtime/ports.js").SidecarStore;
+  repoMap?: import("../runtime/ports.js").RepoMapSource;
 }): ToolHandler[] {
   return [
     new ContractHandler(deps.runner),
@@ -116,6 +127,7 @@ export function buildHandlers(deps: {
     new MemoryHandler(deps.memory),
     new SkillHandler(deps.skills),
     new HistoryHandler(deps.sidecar),
+    new RepoMapHandler(deps.repoMap),
   ];
 }
 
@@ -142,6 +154,7 @@ export function buildInMemorySession(config: {
   projectMap?: string;
   skills?: readonly import("../core/skills.js").SkillMeta[];
   runner?: import("../runtime/ports.js").CommandRunner;
+  repoMap?: import("../runtime/ports.js").RepoMapSource;
 }): {
   session: AgentSession;
   log: import("../runtime/in-memory-log.js").InMemoryRunLog;
@@ -156,7 +169,7 @@ export function buildInMemorySession(config: {
 
   const router = new ToolRouter(
     { log, runId: "session", clock: Date.now, inner: config.tool ?? new FakeTools() },
-    buildHandlers({ runner: config.runner, memory, skills, sidecar }),
+    buildHandlers({ runner: config.runner, memory, skills, sidecar, repoMap: config.repoMap }),
   );
 
   const session = composeSession({

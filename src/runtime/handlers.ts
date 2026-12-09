@@ -16,8 +16,9 @@ import {
 } from "../core/task-ledger.js";
 import type { AgentEvent } from "../core/events.js";
 import { renderRange, searchEvents } from "../core/history.js";
+import { renderRepoMapQuery } from "../core/repo-map.js";
 import type { Observation, ToolIntent } from "../core/types.js";
-import type { Clock, CommandRunner, MemoryStore, RunLog, SkillSource } from "./ports.js";
+import type { Clock, CommandRunner, MemoryStore, RepoMapSource, RunLog, SkillSource } from "./ports.js";
 
 export interface HandlerContext {
   log: RunLog;
@@ -286,6 +287,28 @@ export class SkillHandler implements ToolHandler {
     const meta = metas.find((skill) => skill.name === name);
     if (!meta) return fail(intent.name, `unknown skill: ${name}`);
     return ok(intent.name, await this.source.body(meta));
+  }
+}
+
+// ------------------------------------------------------------------ repo map
+
+/**
+ * On-demand repository index. Deliberately a tool rather than a prefix block:
+ * the map changes whenever code changes, and putting it in the request head
+ * would invalidate the provider cache on every edit.
+ */
+export class RepoMapHandler implements ToolHandler {
+  readonly names = ["repo_map"] as const;
+
+  constructor(private readonly source?: RepoMapSource) {}
+
+  async handle(intent: ToolIntent, ctx: HandlerContext): Promise<Observation> {
+    void ctx;
+    if (!this.source) return fail(intent.name, "no repo map configured");
+    const query = argString(intent, "query");
+    const refresh = intent.arguments["refresh"] === true;
+    const map = await this.source.get(refresh);
+    return ok(intent.name, renderRepoMapQuery(map, query));
   }
 }
 

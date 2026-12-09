@@ -32,7 +32,8 @@ import { DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compac
 import { measureDegradation, renderMetrics } from "../core/metrics.js";
 import { checkCommand } from "../core/safety.js";
 import type { ModelInfo } from "../core/types.js";
-import { ContractHandler, HistoryHandler, MemoryHandler, SkillHandler, TaskHandler } from "../runtime/handlers.js";
+import { ContractHandler, HistoryHandler, MemoryHandler, RepoMapHandler, SkillHandler, TaskHandler } from "../runtime/handlers.js";
+import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { composeSession } from "../runtime/session.js";
 import { ToolRouter } from "../runtime/tool-router.js";
 import { EVAL_TASKS, type EvalTask } from "./tasks.js";
@@ -90,6 +91,7 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
       new MemoryHandler(memory),
       new SkillHandler(skills),
       new HistoryHandler(sidecar),
+      new RepoMapHandler(new FileRepoMap(repo)),
     ],
   );
 

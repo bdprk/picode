@@ -129,6 +129,15 @@ repeatedReads=0 repeatedErrors=0
 parked: blocked-then-park (5 iterations instead of hitting the cap)
 ```
 
+## Repository map
+
+`core/repo-map.ts` extracts exports, imports, and top-level symbols with line
+numbers; `adapters/fs/repo-map.ts` walks the workspace. It is exposed as the
+`repo_map` tool rather than placed in the prompt: the map changes whenever code
+changes, so a prefix block would invalidate the cache on every edit. Query it by
+symbol name or path fragment. On this repo it indexes 91 files and resolves
+reverse imports.
+
 ## Independent review
 
 `core/review-prompt.ts` + `adapters/pi/reviewer.ts`. The reviewer gets a fresh
