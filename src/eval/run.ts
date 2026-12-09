@@ -39,10 +39,12 @@ import { ToolRouter } from "../runtime/tool-router.js";
 import { EVAL_TASKS, EXTRA_EVAL_TASKS, type EvalTask } from "./tasks.js";
 
 /**
- * One task must not hang the whole eval: a stalled provider request would
- * otherwise block the run forever, since the CLI timeout defaults to none.
+ * One task must not hang the whole eval. The per-request timeout is the real
+ * protection against a stalled provider; the task budget is a generous outer
+ * fence so a legitimate long task is not cut short.
  */
-const EVAL_TIMEOUT_MS = 240_000;
+const EVAL_TASK_TIMEOUT_MS = 600_000;
+const EVAL_REQUEST_TIMEOUT_MS = 120_000;
 
 const SCRIPTED_MODEL: ModelInfo = {
   provider: "scripted",
@@ -64,6 +66,8 @@ interface TaskResult {
   status: string;
   iterations: number;
   compactions: number;
+  /** Present when the run itself threw (budget timeout, infrastructure fault). */
+  error?: string;
   metrics: ReturnType<typeof measureDegradation>;
 }
 
@@ -127,7 +131,7 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
       contextWindow: realModel.contextWindow,
       maxOutputTokens: realModel.maxTokens,
     };
-    const options = { model: realModel, ...(apiKey ? { apiKey } : {}), requestTimeoutMs: EVAL_TIMEOUT_MS };
+    const options = { model: realModel, ...(apiKey ? { apiKey } : {}), requestTimeoutMs: EVAL_REQUEST_TIMEOUT_MS };
     model = new PiModelPort(options);
     summarizer = new PiSummarizer(options);
   } else {
@@ -154,11 +158,27 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
       : {}),
     guards: defaultGuards(),
     preToolGuards: defaultPreToolGuards(),
-    timeoutMs: EVAL_TIMEOUT_MS,
+    timeoutMs: EVAL_TASK_TIMEOUT_MS,
     ...((await checkpoints.isRepo()) ? { checkpoints } : {}),
   });
 
-  const outcome = await session.prompt(task.requirement);
+  // One task failing is a data point, not the end of the suite: a run that hits
+// its wall-clock budget or fails internally is reported as `failed` with the
+// reason, and the next task still runs.
+  let outcome;
+  try {
+    outcome = await session.prompt(task.requirement);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      id: task.id,
+      status: message.includes("budget_timeout") ? "timeout" : "failed",
+      iterations: 0,
+      compactions: 0,
+      error: message,
+      metrics: measureDegradation(log.all()),
+    };
+  }
   return {
     id: task.id,
     status: outcome.status,
@@ -188,6 +208,7 @@ async function main(): Promise<void> {
     if (!asJson) {
       console.log(`[${result.status.padEnd(8)}] ${result.id}`);
       console.log(`  iterations=${result.iterations} compactions=${result.compactions}`);
+      if (result.error) console.log(`  error=${result.error}`);
       console.log(`  ${renderMetrics(result.metrics)}`);
     }
   }
