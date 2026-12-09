@@ -8,7 +8,7 @@ import type { AgentEvent } from "./events.js";
 import { latestLedger } from "./task-ledger.js";
 import { measureDegradation, renderMetrics } from "./metrics.js";
 
-export function buildHandoff(events: readonly AgentEvent[]): string {
+export function buildHandoff(events: readonly AgentEvent[], cacheLine?: string): string {
   const contract = latestContract(events);
   const ledger = latestLedger(events);
   const completion = [...events].reverse().find((event) => event.type === "run_completed");
@@ -62,6 +62,7 @@ export function buildHandoff(events: readonly AgentEvent[]): string {
 
   lines.push("", `Compactions: ${compactions}`);
   lines.push(`Degradation: ${renderMetrics(measureDegradation(events))}`);
+  if (cacheLine) lines.push(`Cache: ${cacheLine}`);
 
   const risks: string[] = [];
   if (contract && !checks) risks.push("acceptance checks were never executed");

@@ -12,6 +12,7 @@ import { assembleContext } from "../core/compaction/view.js";
 import { evaluateTrace, type TraceReport } from "../core/eval.js";
 import { collectFailures } from "../core/failure-memory.js";
 import { cacheSample, countSwaps, renderCacheLine, summarizeCache, type CacheReport } from "../core/cache-meter.js";
+import { auditCache, renderCacheAudit, type CacheAudit, type CacheObservation } from "../core/cache-audit.js";
 import type { Guard, PreToolGuard } from "../core/guard.js";
 import type { ReviewerPort } from "../core/review.js";
 import { TokenMeter } from "../core/token-meter.js";
@@ -44,6 +45,7 @@ export interface SessionOptions {
 export class AgentSession {
   private runCounter = 0;
   private readonly cacheSamples: ReturnType<typeof cacheSample>[] = [];
+  private readonly cacheObservations: CacheObservation[] = [];
 
   constructor(private readonly options: SessionOptions) {}
 
@@ -93,6 +95,29 @@ export class AgentSession {
   /** Record one provider usage sample so the cache ratio is measurable. */
   observeUsage(seq: number, usage: Parameters<typeof cacheSample>[1]): void {
     this.cacheSamples.push(cacheSample(seq, usage));
+    this.cacheObservations.push({
+      seq,
+      at: Date.now(),
+      provider: this.options.model.provider,
+      modelId: this.options.model.modelId,
+      inputTokens: usage.inputTokens ?? 0,
+      cacheReadTokens: usage.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+      ...(usage.totalTokens !== undefined ? { totalTokens: usage.totalTokens } : {}),
+    });
+  }
+
+  /** Cache hit rate plus the cause of every miss that occurred. */
+  cacheAudit(): CacheAudit {
+    const swapSeqs: number[] = [];
+    for (const event of this.options.log.all()) {
+      if (event.type === "context_view_swapped") swapSeqs.push(event.seq);
+    }
+    return auditCache(this.cacheObservations, swapSeqs);
+  }
+
+  cacheAuditLine(): string {
+    return renderCacheAudit(this.cacheAudit());
   }
 
   cacheLine(prefixTokens = 0): string {
@@ -143,7 +168,7 @@ export class AgentSession {
   }
 
   handoff(): string {
-    return buildHandoff(this.options.log.all());
+    return buildHandoff(this.options.log.all(), this.cacheAuditLine());
   }
 }
 
