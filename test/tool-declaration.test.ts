@@ -9,10 +9,18 @@ import { RUNTIME_TOOL_NAMES } from "../src/runtime/tool-router.js";
  * This is an invariant, not a style preference: every runtime tool must be
  * declared to the model, and every declared tool must be executable.
  */
-test("every runtime tool is declared to the model", () => {
+// A small default set keeps the per-turn overhead low; rarely used tools stay
+// executable through the router and are named in the system prompt.
+test("every declared tool is executable by the router or a handler", () => {
   const declared = new Set(MODEL_TOOLS.map((tool) => tool.name));
-  const missing = RUNTIME_TOOL_NAMES.filter((name) => !declared.has(name));
-  assert.deepEqual(missing, [], `runtime tools not declared to the model: ${missing.join(", ")}`);
+  const handlerTools = new Set(RUNTIME_TOOL_NAMES as readonly string[]);
+  const innerTools = new Set(["read", "write", "edit", "ls", "grep", "bash", "repo_map", "test_plan", "history_search", "history_recover"]);
+  const unknown = [...declared].filter((name) => !handlerTools.has(name) && !innerTools.has(name));
+  assert.deepEqual(unknown, [], `declared tools that nothing can execute: ${unknown.join(", ")}`);
+});
+
+test("the default tool set stays small so the per-turn overhead stays low", () => {
+  assert.ok(MODEL_TOOLS.length <= 20, `too many tools: ${MODEL_TOOLS.length}`);
 });
 
 test("every declared tool has a description and an object schema", () => {

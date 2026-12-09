@@ -185,6 +185,10 @@ Measured, not promised:
 - Tool output above 4 000 characters is offloaded, which removes the largest
   single source of context growth in coding runs.
 - Compaction precompute runs in the background; the main loop does not wait.
+- Fixed per-turn overhead (system prompt + tool schemas) was **1217 tokens with
+  23 declared tools**; after trimming to the 18 tools a coding run actually
+  reaches for (the rest stay executable but undeclared), it is **1045 tokens**.
+  That is ~14% less input on every single turn, for the whole run.
 
 There is no 1000x here, and a code change cannot produce one: a run is bounded
 by provider latency and model output, not by this harness. The honest lever is

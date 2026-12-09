@@ -68,33 +68,9 @@ export const MODEL_TOOLS: Tool[] = [
       required: ["id", "status"],
     },
   },
-  {
-    name: "contract_show",
-    description: "Show the currently recorded acceptance contract.",
-    parameters: { type: "object", properties: {} },
-  },
-  {
-    name: "contract_revise",
-    description:
-      "Revise the sealed contract. Requires a written reason; the new contract is re-sealed and recorded.",
-    parameters: {
-      type: "object",
-      properties: {
-        reason: { type: "string" },
-        requirement: { type: "string" },
-        criteria: { type: "array", items: { type: "object" } },
-        assumptions: { type: "array", items: { type: "string" } },
-        outOfScope: { type: "array", items: { type: "string" } },
-        frozenPaths: { type: "array", items: { type: "string" } },
-      },
-      required: ["reason"],
-    },
-  },
-  {
-    name: "task_show",
-    description: "Show the durable task ledger.",
-    parameters: { type: "object", properties: {} },
-  },
+
+
+
   {
     name: "task_block",
     description:
@@ -115,16 +91,8 @@ export const MODEL_TOOLS: Tool[] = [
     description: "Append a progress note to persistent memory.",
     parameters: { type: "object", properties: { note: { type: "string" } }, required: ["note"] },
   },
-  {
-    name: "memory_task_add",
-    description: "Add a task to persistent memory (plain text, survives restarts).",
-    parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
-  },
-  {
-    name: "memory_task_done",
-    description: "Mark a persistent-memory task as done.",
-    parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
-  },
+
+
   {
     name: "skill_load",
     description: "Load a skill body by name; only names and descriptions are listed by default.",
