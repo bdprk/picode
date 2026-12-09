@@ -37,7 +37,16 @@ test("a provider without a model picks the first catalog entry", () => {
 
 test("no environment falls back to a known provider", () => {
   const chosen = withEnv(
-    { PI_PROVIDER: undefined, PI_MODEL: undefined, PI_API_KEY: undefined, ANTHROPIC_API_KEY: undefined, OPENAI_API_KEY: undefined },
+    {
+      PI_PROVIDER: undefined,
+      PI_MODEL: undefined,
+      PI_API_KEY: undefined,
+      ANTHROPIC_API_KEY: undefined,
+      OPENAI_API_KEY: undefined,
+      DEEPSEEK_API_KEY: undefined,
+      // A developer machine may have a local Pi gateway; keep this test hermetic.
+      PICODE_DISABLE_EXTERNAL: "1",
+    },
     () => resolveModel(),
   );
   assert.ok(["anthropic", "openai", "deepseek", "zai"].includes(chosen.provider));

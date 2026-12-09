@@ -70,6 +70,7 @@ interface ExternalProvider {
  * can run this agent without exporting another key.
  */
 export function loadExternalProviders(): Record<string, ExternalProvider> {
+  if (process.env["PICODE_DISABLE_EXTERNAL"] === "1") return {};
   const candidates = [
     join(homedir(), ".pi", "agent", "models.json"),
     join(homedir(), ".pi", "models.json"),
