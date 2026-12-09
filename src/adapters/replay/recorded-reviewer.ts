@@ -77,6 +77,7 @@ function eventForKey(event: AgentEvent): string {
   delete shape["ts"];
   delete shape["runId"];
   delete shape["durationMs"];
+  delete shape["toolCallId"];
   return JSON.stringify(shape);
 }
 

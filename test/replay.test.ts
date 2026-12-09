@@ -308,3 +308,48 @@ test("review verdicts record and replay keyed by events and result", async () =>
   assert.equal(replayCalls, 0);
   await assert.rejects(() => replaying.review({ events, result: "different" }, signal), /replay_miss/);
 });
+
+test("keys ignore toolCallIds that embed the session run id", async () => {
+  const { InMemoryVerdictStore, RecordedReviewerPort } = await import("../src/adapters/replay/recorded-reviewer.js");
+  const signal = new AbortController().signal;
+  const recorded = [
+    {
+      runId: "session-a-1",
+      seq: 1,
+      ts: 1,
+      type: "tool_completed" as const,
+      toolCallId: "session-a-1-1",
+      name: "edit",
+      status: "success" as const,
+      output: "ok",
+      durationMs: 1,
+    },
+  ];
+  const replayed = [
+    {
+      runId: "session-b-1",
+      seq: 5,
+      ts: 5,
+      type: "tool_completed" as const,
+      toolCallId: "session-b-1-1",
+      name: "edit",
+      status: "success" as const,
+      output: "ok",
+      durationMs: 9,
+    },
+  ];
+  const store = new InMemoryVerdictStore();
+  const recording = new RecordedReviewerPort(
+    { async review() { return { approved: true, issues: [] }; } },
+    store,
+    { mode: "record" },
+  );
+  const first = await recording.review({ events: recorded as never, result: "done" }, signal);
+  const replaying = new RecordedReviewerPort(
+    { async review() { throw new Error("no"); } },
+    store,
+    { mode: "replay" },
+  );
+  const again = await replaying.review({ events: replayed as never, result: "done" }, signal);
+  assert.deepEqual(again, first);
+});

@@ -99,12 +99,11 @@ export class RecordedModelPort implements ModelPort {
 
   async decide(context: AssembledContext, signal: AbortSignal): Promise<ModelResult> {
     this.callIndex += 1;
-    // Optional diagnosis: write the first assembled request of each mode.
+    // Optional diagnosis: write every assembled request of this mode.
     const dump = process.env["PICODE_REPLAY_DUMP"];
-    if (dump && !this.dumped) {
-      this.dumped = true;
+    if (dump) {
       const text = context.messages.map((message) => `--- ${message.role}\n${message.content}`).join("\n");
-      await writeFile(`${dump}.${this.options.mode}`, text, "utf8").catch(() => undefined);
+      await writeFile(`${dump}.${this.options.mode}.${this.callIndex}`, text, "utf8").catch(() => undefined);
     }
     const key = decisionKey(context);
     if (dump && !this.dumpedKey) {
