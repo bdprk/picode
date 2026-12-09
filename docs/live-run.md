@@ -223,3 +223,15 @@ npm run replay:golden -> complete, 1/1 acceptance, 8 iterations
 
 Exit 0 end to end. The shipped golden replays on a clean checkout with no
 provider key and no network beyond `npm install`.
+
+## Compacting goldens: partial evidence
+
+A forced 20K-window run completed (1/1 acceptance, 15 turns) and its precompute
+summarizer calls were recorded (`<golden>.summaries`, 97 KB from real shard
+outputs), but no compaction committed inside the wall clock (usable was 10K,
+the trigger 8.5K; the inline spec read fitted under it).
+
+So the summary layer is exercised by unit tests and by real precompute output,
+while the full replay of a *committed* compaction is still to be captured.
+The other three layers (decisions, tool observations with handler events,
+command results) are verified live end to end.
