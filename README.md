@@ -127,16 +127,34 @@ observations, guard refusals, blocked completions, compactions, and offloads.
 `npx tsx src/eval/run.ts` prints them per task plus a baseline summary, so a
 harness change can be compared instead of guessed at.
 
-Current baseline (scripted model, 6 tasks):
+### Scripted baseline (harness correctness, no network)
 
 ```
 tasks=6 completed=5 compactions=1
 repeatedReads=0 repeatedErrors=0
-parked: blocked-then-park (5 iterations instead of hitting the cap)
-long-context-with-constraint: 27 events, 1 compaction, 0 repeated reads
-rename-export-across-files: 31 events, multi-file edit, 0 repeated reads
-fix-failing-node-test: 22 events, red then green on a real node --test
+parked: blocked-then-park
+long-context-with-constraint: 1 compaction
+rename-export-across-files: multi-file edit
+fix-failing-node-test: red then green on a real node --test
 ```
+
+### Live baseline (real model through a local gateway)
+
+Model: `group/baidu-first-rotate`, six tasks, one run each:
+
+```
+fix-off-by-one                complete  9 iters
+fix-exports-typo              partial  40 iters   (edited the wrong file)
+long-context-with-constraint  complete  2 iters
+blocked-then-park             partial  40 iters   (correctly refused a false green)
+rename-export-across-files    partial  40 iters
+fix-failing-node-test         complete  5 iters
+```
+
+3/6 completed. The failures are honest: the harness refused to report `complete`
+where acceptance had not passed. This is a fast model, not the strongest one
+available; the baseline exists to compare harness changes, not to flatter the
+model.
 
 ## Repository map
 
