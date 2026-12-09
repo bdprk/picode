@@ -40,6 +40,9 @@ export interface SessionOptions {
   preToolGuards?: readonly PreToolGuard[];
   reviewer?: ReviewerPort;
   checkpoints?: import("./ports.js").CheckpointPort;
+  maxToolCalls?: number;
+  timeoutMs?: number;
+  maxIterations?: number;
 }
 
 export class AgentSession {
@@ -69,6 +72,9 @@ export class AgentSession {
       preToolGuards: this.options.preToolGuards,
       reviewer: this.options.reviewer,
       clock: this.options.clock,
+      ...(this.options.maxIterations ? { maxIterations: this.options.maxIterations } : {}),
+      ...(this.options.maxToolCalls ? { maxToolCalls: this.options.maxToolCalls } : {}),
+      ...(this.options.timeoutMs ? { timeoutMs: this.options.timeoutMs } : {}),
       onUsage: (seq, usage) => this.observeUsage(seq, usage),
       ...(this.options.checkpoints ? { checkpoints: this.options.checkpoints } : {}),
     });
@@ -170,6 +176,9 @@ export function composeSession(
     reviewer?: ReviewerPort;
     toolPort?: ToolPort;
     checkpoints?: import("./ports.js").CheckpointPort;
+    maxToolCalls?: number;
+    timeoutMs?: number;
+    maxIterations?: number;
   },
 ): AgentSession {
   const policy = ports.policy ?? DEFAULT_COMPACTION_POLICY;
@@ -221,6 +230,9 @@ export function composeSession(
     preToolGuards: ports.preToolGuards,
     reviewer: ports.reviewer,
     ...(ports.checkpoints ? { checkpoints: ports.checkpoints } : {}),
+    ...(ports.maxToolCalls ? { maxToolCalls: ports.maxToolCalls } : {}),
+    ...(ports.timeoutMs ? { timeoutMs: ports.timeoutMs } : {}),
+    ...(ports.maxIterations ? { maxIterations: ports.maxIterations } : {}),
   });
 }
 

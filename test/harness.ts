@@ -56,6 +56,8 @@ export interface HarnessOptions {
   summarizer?: SummarizerPort;
   failShards?: readonly ShardKind[];
   projectMap?: string;
+  /** Inner tool port override, for timing or failure scenarios. */
+  tool?: import("../src/runtime/ports.js").ToolPort;
   /** Set a huge threshold to test compaction independently of offload. */
   offloadPolicy?: import("../src/core/output-offload.js").OffloadPolicy;
 }
@@ -78,7 +80,7 @@ export function harness(options: HarnessOptions = {}): Harness {
   const runner = options.runner ?? new ScriptedRunner();
 
   const router = new ToolRouter(
-    { log, runId: "test", clock: Date.now, inner: new FakeTools() },
+    { log, runId: "test", clock: Date.now, inner: options.tool ?? new FakeTools() },
     buildHandlers({ runner, memory, skills }),
   );
 

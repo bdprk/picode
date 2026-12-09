@@ -35,6 +35,10 @@ export interface RunOptions {
   preToolGuards?: readonly PreToolGuard[];
   reviewer?: ReviewerPort;
   maxIterations?: number;
+  /** Hard ceiling on tool executions for one run. */
+  maxToolCalls?: number;
+  /** Wall-clock ceiling for one run, composed with the caller's signal. */
+  timeoutMs?: number;
   signal?: AbortSignal;
   clock?: Clock;
   onContext?: (event: "assembled" | "swapped") => void;
@@ -55,8 +59,14 @@ export async function runAgent(options: RunOptions): Promise<RunOutcome> {
   const policy = options.policy ?? DEFAULT_COMPACTION_POLICY;
   const clock = options.clock ?? Date.now;
   const meter = options.meter ?? new TokenMeter(options.model, { safetyFactor: policy.safetyFactor });
-  const signal = options.signal ?? new AbortController().signal;
+  const callerSignal = options.signal ?? new AbortController().signal;
+  // The runtime always owns a signal: composed with the caller's and, when set,
+  // with a wall-clock budget. An unattended run must not hang forever.
+  const signal = options.timeoutMs
+    ? AbortSignal.any([callerSignal, AbortSignal.timeout(options.timeoutMs)])
+    : callerSignal;
   const maxIterations = options.maxIterations ?? 12;
+  const maxToolCalls = options.maxToolCalls ?? Number.POSITIVE_INFINITY;
   const budget = allocateBudget(options.model, policy);
   const offloadPolicy = options.offloadPolicy ?? DEFAULT_OFFLOAD_POLICY;
 
@@ -69,11 +79,14 @@ export async function runAgent(options: RunOptions): Promise<RunOutcome> {
   });
 
   let compactions = 0;
+  let toolCalls = 0;
   let lastObservation = "";
   let repetitions = 0;
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
-    if (signal.aborted) throw new Error("run aborted");
+    if (signal.aborted) {
+      throw new Error(signal.reason instanceof Error && signal.reason.name === "TimeoutError" ? "budget_timeout: run exceeded its wall-clock budget" : "run aborted");
+    }
 
     const context = await options.contextBuilder.build({
       events: options.log.all(),
@@ -140,6 +153,11 @@ export async function runAgent(options: RunOptions): Promise<RunOutcome> {
       name: decision.intent.name,
       input: decision.intent.arguments,
     });
+
+    toolCalls += 1;
+    if (toolCalls > maxToolCalls) {
+      throw new Error(`budget_tools: exceeded ${maxToolCalls} tool calls`);
+    }
 
     const started = clock();
     const observation = await options.toolPort.execute(decision.intent, signal);
