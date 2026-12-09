@@ -182,17 +182,19 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Known limitations
 
-- No live-model run yet (no key). Token calibration and cache metering are
-  implemented but only exercised with synthetic usage.
-- Cache metering reports hit ratio and swap count; it does not yet attribute
-  misses (TTL expiry vs swap vs model switch).
+- No live-model run yet (no key). Token calibration, cost totals, and cache
+  attribution are implemented but only exercised with synthetic usage.
+- Cache attribution needs provider-reported cache fields; a provider that
+  reports only a total is labelled `no_cache_data`, not guessed at.
 - `expect` supports exit codes, `output contains:`, `output matches: /regex/`,
   and `file exists:`; unrecognised forms fall back to the exit code and say so.
 - Tamper detection is textual; a determined agent could restructure a test
   file. Red-first is the stronger defence.
-- No repo map / symbol-level tools yet; edits are path-based exact replacements.
-- No independent reviewer implementation: the port exists, the code does not.
-- No eval baseline over real long tasks.
+- The repo map is regex-based, not tree-sitter; it misses dynamic imports and
+  languages beyond the supported declaration forms.
+- The eval baseline is scripted; no real-provider baseline has been recorded.
+- Checkpoint rollback exists as an adapter but the loop never triggers it
+  automatically: a broken tree is left for the operator or the next run.
 
 ## Next steps
 
