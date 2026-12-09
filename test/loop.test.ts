@@ -171,3 +171,16 @@ test("a manual compact passes prior summary and focus to the summarizer", async 
   assert.ok((result.frozenUpTo ?? 0) > 0);
   assert.ok(h);
 });
+test("two concurrent prompts on one session are refused", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "read", path: "a.ts" },
+      { kind: "respond", text: "done" },
+      { kind: "respond", text: "second" },
+    ],
+  });
+
+  const first = h.session.prompt("first");
+  await assert.rejects(() => h.session.prompt("second"), /session_busy/);
+  await first;
+});

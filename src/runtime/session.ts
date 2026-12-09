@@ -47,12 +47,24 @@ export interface SessionOptions {
 
 export class AgentSession {
   private runCounter = 0;
+  /** A session owns one log; concurrent prompts would interleave its events. */
+  private busy = false;
   private readonly cacheObservations: CacheObservation[] = [];
 
   constructor(private readonly options: SessionOptions) {}
 
   /** Prompts share one meter so calibration is not lost between runs. */
   async prompt(text: string, runId?: string): Promise<RunOutcome> {
+    if (this.busy) throw new Error("session_busy: a prompt is already running in this session");
+    this.busy = true;
+    try {
+      return await this.runPrompt(text, runId);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async runPrompt(text: string, runId?: string): Promise<RunOutcome> {
     this.runCounter += 1;
     const task: Task = { id: `task-${this.runCounter}`, prompt: text };
     return runAgent({
@@ -82,8 +94,14 @@ export class AgentSession {
 
   /** Manual `/compact`. Blocking: the caller sees the swap when it returns. */
   async compact(instructions?: string): Promise<{ compacted: boolean; frozenUpTo: number | null }> {
-    const compacted = await this.options.compaction.compactNow({ reason: "manual", instructions });
-    return { compacted, frozenUpTo: this.options.compaction.activePrefix?.frozenUpTo ?? null };
+    if (this.busy) throw new Error("session_busy: cannot compact while a prompt is running");
+    this.busy = true;
+    try {
+      const compacted = await this.options.compaction.compactNow({ reason: "manual", instructions });
+      return { compacted, frozenUpTo: this.options.compaction.activePrefix?.frozenUpTo ?? null };
+    } finally {
+      this.busy = false;
+    }
   }
 
   /** Record one provider usage sample so the cache ratio is measurable. */
