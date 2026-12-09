@@ -6,6 +6,7 @@
 
 import type { AgentEvent } from "./events.js";
 import { isCodePath } from "./guard.js";
+import { alreadySatisfiedAtBase, redFirstEvidence } from "./acceptance-integrity.js";
 
 export interface TraceCheckResult {
   id: string;
@@ -129,6 +130,64 @@ export const DEFAULT_TRACE_CHECKS: readonly TraceCheck[] = [
         }
       }
       return result("manual-compact-labelled", true);
+    },
+  },
+{
+    id: "red-first-evidence",
+    description: "a sealed contract's checks failed before the first edit, or the base already satisfied them",
+    check(events) {
+      if (!events.some((event) => event.type === "contract_recorded")) return result("red-first-evidence", true, "no contract");
+      const red = redFirstEvidence(events);
+      return result("red-first-evidence", red.ok, red.ok ? undefined : red.detail);
+    },
+  },
+  {
+    id: "no-swap-splits-a-tool-call",
+    description: "a compaction watermark never separates a tool call from its result",
+    check(events) {
+      const started = new Map<string, number>();
+      const completed = new Map<string, number>();
+      for (const event of events) {
+        if (event.type === "tool_started") started.set(event.toolCallId, event.seq);
+        if (event.type === "tool_completed") completed.set(event.toolCallId, event.seq);
+      }
+      for (const event of events) {
+        if (event.type !== "context_view_swapped") continue;
+        for (const [id, start] of started) {
+          const end = completed.get(id);
+          if (end !== undefined && start <= event.frozenUpTo && end > event.frozenUpTo) {
+            return result(
+              "no-swap-splits-a-tool-call",
+              false,
+              `call ${id} starts at ${start} and ends at ${end}, across watermark ${event.frozenUpTo}`,
+            );
+          }
+        }
+      }
+      return result("no-swap-splits-a-tool-call", true);
+    },
+  },
+  {
+    id: "complete-run-has-proof",
+    description: "a complete run has acceptance evidence after its own seal, or proved the base already satisfied it",
+    check(events) {
+      const completion = [...events].reverse().find((event) => event.type === "run_completed");
+      if (!completion || completion.type !== "run_completed" || completion.status !== "complete") {
+        return result("complete-run-has-proof", true, "no complete run");
+      }
+      const recorded = [...events].reverse().find((event) => event.type === "contract_recorded");
+      if (!recorded || recorded.type !== "contract_recorded") {
+        return result("complete-run-has-proof", false, "completed with no contract");
+      }
+      if (alreadySatisfiedAtBase(events)) {
+        return result("complete-run-has-proof", true, "base already satisfied");
+      }
+      const check = events.find((event) => event.type === "acceptance_checked" && event.seq > recorded.seq);
+      return result(
+        "complete-run-has-proof",
+        check !== undefined,
+        check ? undefined : "completed without acceptance after the seal",
+      );
     },
   },
 ];
