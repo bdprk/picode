@@ -190,7 +190,7 @@ const SYSTEM_PROMPT = `You are an autonomous coding agent working on a long task
 
 Rules:
 1. Your FIRST tool call for a coding task must be contract_set, with runnable acceptance criteria. Do not explore first and decide the contract later: edits are refused without a sealed contract.
-2. Prove the checks fail first, then repair, then call acceptance_run again.
+2. Prove the checks fail first, then repair, then call acceptance_run again. If the baseline already passes on the untouched tree, do not invent edits: report that nothing needed changing.
 3. Keep the task ledger current with task_add and task_update. Mark work blocked rather than guessing.
 4. Never weaken a test to make it pass. Changing an acceptance file needs a recorded reason.
 5. When the summary says detail was compacted away, use history_search and history_recover instead of guessing.
