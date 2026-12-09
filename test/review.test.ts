@@ -158,3 +158,24 @@ test("a clean tree reports an empty diff", async () => {
   assert.equal(result.clean, true);
   assert.equal(result.diff.trim(), "");
 });
+test("diff against the run base still shows work after a checkpoint commit", async () => {
+  const dir = repo();
+  const base = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env: gitEnv() }).toString().trim();
+
+  writeFileSync(join(dir, "a.txt"), "checkpointed change\n", "utf8");
+  execFileSync("git", ["add", "-A"], { cwd: dir, env: gitEnv() });
+  execFileSync(
+    "git",
+    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "wip"],
+    { cwd: dir, env: gitEnv() },
+  );
+
+  // Diffing against HEAD would be empty after the checkpoint commit.
+  const againstHead = new GitDiff(dir, new NodeCommandRunner(dir, { checkCommand }));
+  assert.equal((await againstHead.collect()).clean, true);
+
+  const againstBase = new GitDiff(dir, new NodeCommandRunner(dir, { checkCommand }), base);
+  const result = await againstBase.collect();
+  assert.equal(result.clean, false);
+  assert.ok(result.diff.includes("checkpointed change"));
+});

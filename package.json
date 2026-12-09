@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Agent core and runtime with recoverable context compaction",
+  "description": "Autonomous coding-agent harness for long tasks: recoverable compaction, acceptance integrity, worktree checkpoints",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",

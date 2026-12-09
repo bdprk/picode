@@ -19,6 +19,7 @@ interface Args {
   cwd: string;
   maxToolCalls?: number;
   timeoutMs?: number;
+  maxIterations?: number;
 }
 
 export function parseArgs(argv: readonly string[]): Args {
@@ -26,6 +27,7 @@ export function parseArgs(argv: readonly string[]): Args {
   let cwd = process.cwd();
   let maxToolCalls: number | undefined;
   let timeoutMs: number | undefined;
+  let maxIterations: number | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -37,6 +39,9 @@ export function parseArgs(argv: readonly string[]): Args {
     } else if (arg === "--timeout-ms") {
       const value = Number(argv[++i]);
       if (Number.isFinite(value)) timeoutMs = value;
+    } else if (arg === "--max-iterations") {
+      const value = Number(argv[++i]);
+      if (Number.isFinite(value)) maxIterations = value;
     } else if (arg !== undefined) {
       positional.push(arg);
     }
@@ -46,7 +51,13 @@ export function parseArgs(argv: readonly string[]): Args {
   if (!prompt) {
     throw new Error('usage: npx tsx src/main.ts "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]');
   }
-  return { prompt, cwd, ...(maxToolCalls !== undefined ? { maxToolCalls } : {}), ...(timeoutMs !== undefined ? { timeoutMs } : {}) };
+  return {
+    prompt,
+    cwd,
+    ...(maxToolCalls !== undefined ? { maxToolCalls } : {}),
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    ...(maxIterations !== undefined ? { maxIterations } : {}),
+  };
 }
 
 async function main(): Promise<void> {
@@ -71,6 +82,7 @@ async function main(): Promise<void> {
     modelId: chosen.modelId,
     ...(args.maxToolCalls !== undefined ? { maxToolCalls: args.maxToolCalls } : {}),
     ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+    ...(args.maxIterations !== undefined ? { maxIterations: args.maxIterations } : {}),
   });
 
   const outcome = await session.prompt(args.prompt);

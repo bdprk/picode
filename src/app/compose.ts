@@ -25,6 +25,7 @@ import {
   denyDestructiveCommands,
   requireAcceptancePass,
   requireContractBeforeEdit,
+  requireContractBeforeWork,
   requireFrozenAcceptancePaths,
   requireIntactContract,
   requireReadBeforeEdit,
@@ -146,6 +147,7 @@ export function defaultGuards(): Guard[] {
 export function defaultPreToolGuards(): PreToolGuard[] {
   return [
     denyDestructiveCommands,
+    requireContractBeforeWork,
     requireContractBeforeEdit,
     requireIntactContract,
     requireFrozenAcceptancePaths,

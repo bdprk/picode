@@ -34,6 +34,27 @@ export const requireContractBeforeEdit: PreToolGuard = (events, intent) => {
   };
 };
 
+/**
+ * A coding task must have a contract before real work starts. A small amount of
+ * exploration is fine (read, ls, grep, repo_map), but once the agent starts
+ * running commands or writing, an unsealed contract would make "done"
+ * unprovable. After a few exploratory calls, every non-contract tool is refused.
+ */
+export const requireContractBeforeWork: PreToolGuard = (events, intent) => {
+  if (hasContract(events)) return null;
+  if (intent.name === "contract_set" || intent.name === "contract_show") return null;
+
+  const EXPLORATION = new Set(["read", "ls", "grep", "repo_map", "test_plan", "history_search", "history_recover"]);
+  const toolCalls = events.filter((event) => event.type === "tool_started").length;
+  if (EXPLORATION.has(intent.name) && toolCalls < 6) return null;
+
+  return {
+    code: "contract_required",
+    message:
+      "No acceptance contract. Call contract_set with runnable criteria before running commands or changing code.",
+  };
+};
+
 /** No confirmation prompts: unknown tools and destructive commands are refused. */
 export const denyDestructiveCommands: PreToolGuard = (_events, intent) => {
   const tool = checkToolName(intent.name);

@@ -234,7 +234,7 @@ export class WorkspaceTools implements ToolPort {
     try {
       const entries = await readdir(resolved.absolute, { withFileTypes: true });
       const lines = entries
-        .filter((entry) => entry.name !== "node_modules" && entry.name !== ".git")
+        .filter((entry) => !["node_modules", ".git", ".agent"].includes(entry.name))
         .map((entry) => `${entry.isDirectory() ? "d" : "-"} ${join(resolved.relative, entry.name)}`)
         .sort();
       return ok(name, lines.join("\n") || "(empty)");

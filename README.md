@@ -176,14 +176,15 @@ reviewer is treated as an infrastructure fault: the run stops with
   machinery using its faux provider: text, tool calls, error stops, length
   stops, and a **complete autonomous run** (contract -> red -> repair -> green ->
   handoff) with real files, shell, git, acceptance execution, and checkpoints.
-- **No live provider call has been made**: this machine has no API key, so
-  provider-specific behaviour (cache headers, billing usage, rate limits) is
-  still unverified.
+- **Live runs are verified**: the agent has completed real coding tasks through
+  a local OpenAI-compatible gateway (`magpie`) with real file edits, real
+  acceptance execution, live reviewer approval, WIP + green checkpoints, and
+  93–96% prompt-cache hit rates measured from provider usage.
 
 ## Known limitations
 
-- No live-model run yet (no key). Token calibration, cost totals, and cache
-  attribution are implemented but only exercised with synthetic usage.
+- Cost totals depend on the provider reporting a price; the local gateway
+  reports tokens but no cost, so that field says `cost unavailable`.
 - Cache attribution needs provider-reported cache fields; a provider that
   reports only a total is labelled `no_cache_data`, not guessed at.
 - `expect` supports exit codes, `output contains:`, `output matches: /regex/`,

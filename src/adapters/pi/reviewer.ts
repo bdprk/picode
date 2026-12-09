@@ -21,13 +21,15 @@ export interface PiReviewerOptions {
   model: Model<string>;
   apiKey?: string;
   maxOutputTokens?: number;
+  /** Commit the run started from. Review diffs against it, never against HEAD. */
+  baseRef?: string;
 }
 
 export class PiReviewer implements ReviewerPort {
   private readonly diff: GitDiff;
 
   constructor(private readonly options: PiReviewerOptions) {
-    this.diff = new GitDiff(options.root, options.runner);
+    this.diff = new GitDiff(options.root, options.runner, options.baseRef ?? "HEAD");
   }
 
   async review(input: { events: readonly AgentEvent[]; result: string }, signal: AbortSignal): Promise<ReviewVerdict> {

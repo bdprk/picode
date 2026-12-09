@@ -122,6 +122,16 @@ export function redFirstEvidence(events: readonly AgentEvent[]): { ok: boolean; 
     return { ok: true, detail: `red-first waived: ${contract.expectationReason ?? "(no reason)"}` };
   }
 
+  // The runtime records the contract's own checks at seal time, before any
+  // edit. That baseline is stronger than trusting the model to run red first.
+  const baseline = events.find((event) => event.type === "baseline_checked");
+  if (baseline?.type === "baseline_checked") {
+    const anyFailed = baseline.results.some((result) => !result.ok);
+    return anyFailed
+      ? { ok: true, detail: "baseline failed before any edit, as expected" }
+      : { ok: false, detail: "baseline passed before any edit; the checks may not test anything" };
+  }
+
   const firstRun = events.find((event) => event.type === "acceptance_checked");
   if (!firstRun || firstRun.type !== "acceptance_checked") {
     return { ok: false, detail: "acceptance never ran" };

@@ -21,13 +21,18 @@ export class GitDiff {
   constructor(
     private readonly root: string,
     private readonly runner: CommandRunner,
+    /**
+     * Diff base. Must be the commit the run started from, not HEAD: checkpoints
+     * commit during the run, and diffing against HEAD would then show nothing.
+     */
+    private readonly baseRef: string = "HEAD",
   ) {}
 
   async collect(): Promise<DiffResult> {
     const signal = new AbortController().signal;
     const parts: string[] = [];
 
-    const tracked = await this.runner.run("git diff HEAD --no-color --unified=3", signal);
+    const tracked = await this.runner.run(`git diff ${this.baseRef} --no-color --unified=3`, signal);
     if (tracked.ok && tracked.output.trim()) parts.push(tracked.output.trim());
 
     // Untracked files are invisible to `git diff`; list them and include their

@@ -52,3 +52,20 @@ test("latestContract returns the last recorded contract", () => {
   assert.equal(hasContract(events), true);
   assert.equal(hasContract([]), false);
 });
+test("malformed criteria are validation errors, not crashes", () => {
+  const result = validateContract({
+    requirement: "x",
+    criteria: [{}, { id: "c2" }, null] as never,
+    assumptions: [],
+    outOfScope: [],
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((error) => error.includes("no runnable check")));
+  assert.ok(result.errors.some((error) => error.includes("no expected result")));
+});
+
+test("a missing requirement is a validation error, not a crash", () => {
+  const result = validateContract({ requirement: undefined as never, criteria: [], assumptions: [], outOfScope: [] });
+  assert.equal(result.ok, false);
+  assert.ok(result.errors[0]?.includes("requirement"));
+});

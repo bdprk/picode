@@ -283,8 +283,10 @@ export function assembleContext(input: AssembleInput): AssembledContext {
     const messages = [
       ...prefixMessages,
       { role: "user" as const, content: middleContent },
-      ...tailState,
       ...recent,
+      // Volatile state goes last: anything that changes per turn must not sit
+      // before the append-only history, or it invalidates the whole cache.
+      ...tailState,
     ];
     const fitted = fit({ messages, bands }, meter, budget.usableTokens);
     return { ...fitted, forcedAnchors };
@@ -294,7 +296,7 @@ export function assembleContext(input: AssembleInput): AssembledContext {
     .map((event) => eventToMessage(event, offloaded))
     .filter((message): message is Message => message !== null);
   const recent = takeFromNewest(allMessages, budget.usableTokens - bands.static, messageCost);
-  const messages = [...prefixMessages, ...tailState, ...recent];
+  const messages = [...prefixMessages, ...recent, ...tailState];
   bands.recent = recent.reduce((sum, message) => sum + messageCost(message), 0);
   bands.summary = volatileCost;
   return { ...fit({ messages, bands }, meter, budget.usableTokens), forcedAnchors };

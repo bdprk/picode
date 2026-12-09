@@ -48,6 +48,11 @@ export type AgentEvent =
       type: "acceptance_checked";
       results: Array<{ id: string; check: string; ok: boolean; output: string }>;
     })
+  /** The contract's own checks run at seal time, before any edit. */
+  | (EventBase & {
+      type: "baseline_checked";
+      results: Array<{ id: string; check: string; ok: boolean; output: string }>;
+    })
   | (EventBase & { type: "compaction_precompute_started"; frozenUpTo: number })
   | (EventBase & {
       type: "compaction_committed";

@@ -29,14 +29,27 @@ export interface ContractValidation {
   errors: string[];
 }
 
+/**
+ * Validate a contract that came from a model, so every field is untrusted.
+ * A missing `criteria[].check` must be a validation error, not a crash: the
+ * model is allowed to send malformed arguments, and the handler must survive it.
+ */
 export function validateContract(contract: AcceptanceContract): ContractValidation {
   const errors: string[] = [];
-  if (!contract.requirement.trim()) errors.push("requirement must not be empty");
-  if (contract.criteria.length === 0) errors.push("at least one acceptance criterion is required");
-  for (const criterion of contract.criteria) {
-    if (!criterion.id.trim()) errors.push("criterion id must not be empty");
-    if (!criterion.check.trim()) errors.push(`criterion ${criterion.id || "(unnamed)"} has no runnable check`);
-    if (!criterion.expect.trim()) errors.push(`criterion ${criterion.id || "(unnamed)"} has no expected result`);
+  const requirement = typeof contract.requirement === "string" ? contract.requirement.trim() : "";
+  if (!requirement) errors.push("requirement must not be empty");
+
+  const criteria = Array.isArray(contract.criteria) ? contract.criteria : [];
+  if (criteria.length === 0) errors.push("at least one acceptance criterion is required");
+
+  for (const raw of criteria) {
+    const criterion = (raw ?? {}) as { id?: unknown; check?: unknown; expect?: unknown };
+    const id = typeof criterion.id === "string" ? criterion.id.trim() : "";
+    const check = typeof criterion.check === "string" ? criterion.check.trim() : "";
+    const expect = typeof criterion.expect === "string" ? criterion.expect.trim() : "";
+    if (!id) errors.push("criterion id must not be empty");
+    if (!check) errors.push(`criterion ${id || "(unnamed)"} has no runnable check`);
+    if (!expect) errors.push(`criterion ${id || "(unnamed)"} has no expected result`);
   }
   return { ok: errors.length === 0, errors };
 }

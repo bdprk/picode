@@ -76,11 +76,17 @@ export class ContractHandler implements ToolHandler {
   }
 
   private async record(intent: ToolIntent, ctx: HandlerContext): Promise<Observation> {
+    const rawCriteria = Array.isArray(intent.arguments["criteria"])
+      ? (intent.arguments["criteria"] as Array<Record<string, unknown>>)
+      : [];
     const contract: AcceptanceContract = {
       requirement: argString(intent, "requirement"),
-      criteria: Array.isArray(intent.arguments["criteria"])
-        ? (intent.arguments["criteria"] as AcceptanceContract["criteria"])
-        : [],
+      // Normalize each field: the model may omit or null any of them.
+      criteria: rawCriteria.map((criterion, index) => ({
+        id: typeof criterion["id"] === "string" && criterion["id"].trim() ? criterion["id"] : `c${index + 1}`,
+        check: typeof criterion["check"] === "string" ? criterion["check"] : "",
+        expect: typeof criterion["expect"] === "string" ? criterion["expect"] : "",
+      })),
       assumptions: Array.isArray(intent.arguments["assumptions"])
         ? (intent.arguments["assumptions"] as string[])
         : [],
@@ -111,6 +117,29 @@ export class ContractHandler implements ToolHandler {
       ts: ctx.clock(),
       contract: sealed,
     });
+
+    // Capture the red state immediately, before the model can edit. This makes
+    // "the checks fail first" a fact recorded by the runtime, not a promise the
+    // model has to remember to keep.
+    if (this.runner && sealed.initialExpectation === "red") {
+      const results: Array<{ id: string; check: string; ok: boolean; output: string }> = [];
+      for (const criterion of sealed.criteria) {
+        const result = await this.runner.run(criterion.check, ctx.signal);
+        results.push({
+          id: criterion.id,
+          check: criterion.check,
+          ok: result.ok,
+          output: result.output.slice(0, 1_500),
+        });
+      }
+      await ctx.log.append({ type: "baseline_checked", runId: ctx.runId, ts: ctx.clock(), results });
+      const failed = results.filter((result) => !result.ok).length;
+      return ok(
+        intent.name,
+        `contract recorded (seal ${sealed.seal}); baseline: ${failed}/${results.length} failed\n${renderContract(sealed)}`,
+      );
+    }
+
     return ok(intent.name, `contract recorded (seal ${sealed.seal})\n${renderContract(sealed)}`);
   }
 

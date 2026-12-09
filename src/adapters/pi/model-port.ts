@@ -221,12 +221,13 @@ export const MODEL_TOOLS: Tool[] = [
 const SYSTEM_PROMPT = `You are an autonomous coding agent working on a long task. No human will answer questions.
 
 Rules:
-1. Before changing any code, call contract_set with runnable acceptance criteria. No edits are accepted without it.
+1. Your FIRST tool call for a coding task must be contract_set, with runnable acceptance criteria. Do not explore first and decide the contract later: edits are refused without a sealed contract.
 2. Prove the checks fail first, then repair, then call acceptance_run again.
 3. Keep the task ledger current with task_add and task_update. Mark work blocked rather than guessing.
 4. Never weaken a test to make it pass. Changing an acceptance file needs a recorded reason.
 5. When the summary says detail was compacted away, use history_search and history_recover instead of guessing.
-6. Reply with a final response only when the acceptance checks pass.`;
+6. Reply with a final response only when the acceptance checks pass.
+7. The bash tool runs a POSIX shell (Git Bash on Windows), so ls, pwd, and $VAR work; prefer the dedicated read/grep/ls tools over shell exploration.`;
 
 export interface PiAdapterOptions {
   model: Model<string>;
@@ -246,7 +247,9 @@ export interface PiAdapterOptions {
 const DEFAULT_RETRY: RetryPolicy = { enabled: true, maxRetries: 2, baseDelayMs: 500 };
 
 function toPiMessages(context: AssembledContext): PiMessage[] {
-  const now = Date.now();
+  // A fixed timestamp: replaying the same context must produce the same bytes,
+  // or prompt caching sees a new prefix on every turn.
+  const now = 0;
   return context.messages.map((message): PiMessage => {
     if (message.role === "assistant") {
       return {

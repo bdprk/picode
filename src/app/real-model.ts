@@ -9,7 +9,10 @@
  * Usage:  PI_PROVIDER=anthropic PI_MODEL=claude-sonnet-4-5 node ...
  */
 
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import type { Model } from "@earendil-works/pi-ai";
 
 import { getBuiltinModel, getBuiltinProviders, getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
 
@@ -23,6 +26,7 @@ import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
 import { PiReviewer } from "../adapters/pi/reviewer.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
+import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { checkCommand } from "../core/safety.js";
 import { DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
 import type { ModelInfo } from "../core/types.js";
@@ -43,6 +47,62 @@ import { defaultGuards, defaultPreToolGuards } from "./compose.js";
 const commandPolicy = { checkCommand };
 const AMBIENT_KEY = "<authenticated>";
 
+const DEFAULT_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+
+interface ExternalProvider {
+  name: string;
+  api: string;
+  baseUrl: string;
+  apiKey: string;
+  models: Array<{
+    id: string;
+    name?: string;
+    contextWindow?: number;
+    maxTokens?: number;
+    reasoning?: boolean;
+    input?: Array<"text" | "image">;
+  }>;
+}
+
+/**
+ * Providers the local Pi installation already knows about (custom gateways,
+ * local relays). Reading their config means a developer with a working Pi setup
+ * can run this agent without exporting another key.
+ */
+export function loadExternalProviders(): Record<string, ExternalProvider> {
+  const candidates = [
+    join(homedir(), ".pi", "agent", "models.json"),
+    join(homedir(), ".pi", "models.json"),
+  ];
+  for (const path of candidates) {
+    try {
+      const parsed = JSON.parse(readFileSync(path, "utf8")) as { providers?: Record<string, ExternalProvider> };
+      if (parsed.providers) return parsed.providers;
+    } catch {
+      continue;
+    }
+  }
+  return {};
+}
+
+function buildExternalModel(provider: ExternalProvider, modelId: string): { model: Model<string>; apiKey?: string } | null {
+  const entry = provider.models.find((candidate) => candidate.id === modelId);
+  if (!entry) return null;
+  const model = {
+    id: entry.id,
+    name: entry.name ?? entry.id,
+    api: provider.api,
+    provider: provider.name,
+    baseUrl: provider.baseUrl,
+    input: entry.input ?? ["text"],
+    cost: DEFAULT_COST,
+    contextWindow: entry.contextWindow ?? 128_000,
+    maxTokens: entry.maxTokens ?? 8_192,
+    reasoning: entry.reasoning ?? false,
+  } as unknown as Model<string>;
+  return { model, ...(provider.apiKey ? { apiKey: provider.apiKey } : {}) };
+}
+
 export interface RealModelConfig {
   cwd: string;
   provider: string;
@@ -59,6 +119,7 @@ export interface RealModelSession {
   session: AgentSession;
   log: FileRunLog;
   modelInfo: ModelInfo;
+  checkpoints?: GitCheckpoints;
 }
 
 /**
@@ -87,6 +148,13 @@ export function resolveModel(provider?: string, modelId?: string): { provider: s
   }
 
   const providers = getBuiltinProviders();
+  const external = loadExternalProviders();
+  if (envProvider && external[envProvider]) {
+    const provider = external[envProvider];
+    const id = modelId ?? envModel ?? provider.models[0]?.id;
+    if (!id) throw new Error(`provider ${envProvider} has no models`);
+    return { provider: envProvider, modelId: id, ...(provider.apiKey ? { apiKey: provider.apiKey } : {}) };
+  }
   // Prefer a provider we actually have a key for; otherwise fall back to the
   // first known provider and let the request fail with a clear auth error.
   const keyed = providerKeys.find((entry) => providers.includes(entry.provider as never))?.provider;
@@ -101,7 +169,10 @@ export function resolveModel(provider?: string, modelId?: string): { provider: s
 
 export async function buildRealModelSession(config: RealModelConfig): Promise<RealModelSession> {
   const chosen = resolveModel(config.provider, config.modelId);
-  const model = getBuiltinModel(chosen.provider as never, chosen.modelId as never);
+  const external = loadExternalProviders();
+  const externalProvider = external[chosen.provider];
+  const ext = externalProvider ? buildExternalModel(externalProvider, chosen.modelId) : null;
+  const model = ext ? ext.model : getBuiltinModel(chosen.provider as never, chosen.modelId as never);
 
   const modelInfo: ModelInfo = {
     provider: chosen.provider,
@@ -119,7 +190,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
   const runner = new NodeCommandRunner(config.cwd, commandPolicy);
 
   // The ambient-auth marker means "use the provider's own login"; do not send it.
-  const apiKey = chosen.apiKey === AMBIENT_KEY ? undefined : chosen.apiKey;
+  const apiKey = ext?.apiKey ?? (chosen.apiKey === AMBIENT_KEY ? undefined : chosen.apiKey);
   // One stable id for the whole session: it is what keeps a long conversation
   // on one provider cache shard instead of drifting between them.
   const sessionId = `picode-${process.pid}-${Date.now().toString(36)}`;
@@ -134,6 +205,11 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     { log, runId: "session", clock: Date.now, inner: new WorkspaceTools({ root: config.cwd, runner }) },
     buildHandlersWith({ runner, memory, skills, sidecar, repoMap: new FileRepoMap(config.cwd) }),
   );
+
+  const checkpoints = new GitCheckpoints({ root: config.cwd, runner });
+  const checkpointed = await checkpoints.isRepo();
+  // Capture the run's base before any checkpoint commit exists.
+  const baseRef = (await checkpoints.baseSha()) ?? undefined;
 
   const session = composeSession({
     log,
@@ -154,17 +230,19 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     ...(config.maxIterations !== undefined ? { maxIterations: config.maxIterations } : {}),
     ...(config.maxToolCalls !== undefined ? { maxToolCalls: config.maxToolCalls } : {}),
     ...(config.timeoutMs !== undefined ? { timeoutMs: config.timeoutMs } : {}),
+    ...(checkpointed ? { checkpoints } : {}),
     // A reviewer with its own context: it reads the diff, not the author's story.
     reviewer: new PiReviewer({
       root: config.cwd,
       runner,
       model,
       ...(apiKey ? { apiKey } : {}),
+      ...(baseRef ? { baseRef } : {}),
       maxOutputTokens: 2_000,
     }),
   });
 
-  return { session, log, modelInfo };
+  return { session, log, modelInfo, checkpoints: checkpointed ? checkpoints : undefined };
 }
 
 function buildHandlersWith(deps: {
@@ -187,6 +265,8 @@ function buildHandlersWith(deps: {
 
 /** Whether a real provider looks usable in this environment. */
 export function hasRealModel(): boolean {
+  const external = loadExternalProviders();
+  if (Object.values(external).some((provider) => provider.models.length > 0)) return true;
   return Boolean(
     process.env["PI_API_KEY"] ??
       process.env["ANTHROPIC_API_KEY"] ??

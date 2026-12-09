@@ -128,6 +128,11 @@ export class GitCheckpoints implements CheckpointPort {
     return record;
   }
 
+  /** The commit the working tree is based on, for diffing a whole run. */
+  async baseSha(): Promise<string | null> {
+    return this.head();
+  }
+
   async rollbackToGreen(): Promise<boolean> {
     const lastGreen = [...this.records].reverse().find((record) => record.kind === "green");
     if (!lastGreen) return false;

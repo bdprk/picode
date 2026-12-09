@@ -76,7 +76,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
   const signal = options.timeoutMs
     ? AbortSignal.any([callerSignal, AbortSignal.timeout(options.timeoutMs)])
     : callerSignal;
-  const maxIterations = options.maxIterations ?? 12;
+  const maxIterations = options.maxIterations ?? 40;
   const maxToolCalls = options.maxToolCalls ?? Number.POSITIVE_INFINITY;
   const budget = allocateBudget(options.model, policy);
   const offloadPolicy = options.offloadPolicy ?? DEFAULT_OFFLOAD_POLICY;
