@@ -44,8 +44,12 @@ prompt construction and the evaluator comparable across harness changes.
 
 - Every layer is covered by unit or integration tests; a recorded compaction
   replays to the same checkpoint with zero summarizer calls.
-- A full real transcript replay is not yet green: recordings made after the
-  review layer was added missed on a late model call. CI does not gate on it.
+- A full real transcript replay is green for a nine-turn run (decisions,
+  tools with handler events, commands, review verdicts): the same complete
+  1/1 in the same nine turns, zero provider calls, zero tool or shell
+  execution. The reviewer and summarizer keys must strip `toolCallId`; it
+  embeds the session id. CI replays the shipped nine-turn golden on every push;
+  a compacting transcript is still to be captured.
 - A golden breaks when the prompt, tool schemas, or assembly changes. That
   failure is the regression signal; re-record with `--record` and commit the
   three files.

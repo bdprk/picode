@@ -15,7 +15,8 @@
     "demo:pi": "tsx src/demo-pi.ts",
     "verify": "npm run typecheck && npm test && npm run demo:pi",
     "agent": "tsx src/main.ts",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "replay:golden": "bash scripts/replay-golden.sh"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

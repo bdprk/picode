@@ -82,6 +82,7 @@ npx tsx src/eval/run.ts   # eval baseline over 6 real tasks (scripted model)
 npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /rollback | /quit
 npm run verify            # typecheck + tests + the pi-adapter demo
+npm run replay:golden     # replay the shipped five-layer golden: no provider, no tools, no shell
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
 # or install the CLI and use it directly:
@@ -259,10 +260,12 @@ at each layer, never a silent fallback to the provider or the environment.
 Each layer has unit or integration tests, and a recorded compaction replays to
 the same checkpoint with zero summarizer calls.
 
-A full real transcript replay is not yet green: early recordings replayed to
-completion, but a recording made after the review layer was added missed on
-a late model call (16 of 19). The strictness stays; the operator can record
-and replay, and CI does not gate on it until that gap is closed.
+Keys that hash raw events also strip `toolCallId`: it embeds the random
+session id, and was the last thing that made a reviewer miss on replay.
+After that fix a nine-turn real transcript replayed to the same `complete`
+1/1 in the same nine turns, with zero provider calls and zero tool or shell
+execution. CI replays the shipped example on every push; a compacting transcript
+remains the one case still to capture.
 
 ## Repository map
 
@@ -323,10 +326,9 @@ count.
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).
 - With the 13-tool default the agent completed real tasks (1/1 acceptance at
   13 turns and at 8 turns). The 8-turn run recorded a self-contained golden
-  (decisions, tool observations with handler events, command results). An
-  offline replay completed the same 1/1 in 8 turns with zero provider calls
-  before the review layer was recorded; a later recording missed late in the
-  run, which is why CI does not gate on a golden yet (docs/live-run.md).
+  (decisions, tool observations with handler events, command results) and a
+  review verdict. A nine-turn real transcript replayed to the same complete
+  1/1 in nine turns with zero provider calls and zero tool execution.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream

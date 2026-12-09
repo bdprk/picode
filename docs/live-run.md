@@ -258,3 +258,16 @@ verdicts became a recorded layer, a fresh recording (19 decisions) replayed
 step were removed rather than shipping a misleading fixture. The five layers,
 their unit/integration tests, and the strict miss behaviour remain. Closing
 this determinism gap is the next step for the golden work.
+
+## Fixed: the toolCallId in replay keys
+
+The miss at call 16 was not model behaviour: the model-key hashes rendered
+messages (no ids), but the reviewer and summarizer keys hash raw events, and
+every `toolCallId` embeds the random session id. A recorded-vs-replay event
+diff found it at the first `tool_started`. After stripping it, a fresh real
+recording replayed end to end:
+
+```
+record: complete, 1/1 acceptance, 9 iterations, 4 golden files (25 KB)
+replay: complete, 1/1 acceptance, 9 iterations, zero provider/tool/shell
+```

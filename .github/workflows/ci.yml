@@ -18,3 +18,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The shipped five-layer golden replays with no provider, no tool execution
+      # and no shell. A replay_miss means the prompt, tools or assembly changed:
+      # re-record and commit docs/goldens/example-multiply.jsonl{,.tools,.commands,.reviews}
+      - run: npm run replay:golden
