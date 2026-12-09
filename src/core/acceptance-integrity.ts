@@ -135,17 +135,27 @@ export function redFirstEvidence(events: readonly AgentEvent[]): { ok: boolean; 
     const anyFailed = baseline.results.some((result) => !result.ok);
     return anyFailed
       ? { ok: true, detail: "baseline failed before any edit, as expected" }
-      : { ok: false, detail: "baseline passed before any edit; the checks may not test anything" };
+      : {
+          ok: false,
+          detail:
+            "baseline passed before any edit; the checks may not test anything. " +
+            "Record a stricter contract (contract_set) whose checks fail on the untouched tree, then repair.",
+        };
   }
 
   const firstRun = events.find((event) => event.type === "acceptance_checked" && event.seq > bound);
   if (!firstRun || firstRun.type !== "acceptance_checked") {
-    return { ok: false, detail: "acceptance never ran" };
+    return { ok: false, detail: "acceptance never ran in this run. Call acceptance_run." };
   }
   const allFailed = firstRun.results.every((result) => !result.ok);
   return allFailed
     ? { ok: true, detail: "first run failed as expected" }
-    : { ok: false, detail: "first run passed before any change; the checks may not test anything" };
+    : {
+        ok: false,
+        detail:
+          "first run passed before any change; the checks may not test anything. " +
+          "Record a stricter contract (contract_set) whose checks fail on the untouched tree, then repair.",
+      };
 }
 
 const WEAKENING_PATTERNS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
