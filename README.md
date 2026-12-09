@@ -247,9 +247,9 @@ both are measured above.
 
 ## Golden transcripts
 
-`--record <file>` writes four append-only JSONL files: model decisions
+`--record <file>` writes five append-only JSONL files: model decisions
 (`<file>`), tool observations (`<file>.tools`), command results
-(`<file>.commands`) and summariser outputs (`<file>.summaries`).
+(`<file>.commands`), summariser outputs (`<file>.summaries`) and review verdicts (`<file>.reviews`).
 stable argument encoding, and a per-occurrence counter; timestamps and
 durations are normalized in the hash only, so what the model reads is
 unchanged. A recorded tool entry also carries the events the handler
