@@ -21,6 +21,8 @@ export interface Usage {
   cacheReadTokens?: number;
   cacheWriteTokens?: number;
   totalTokens?: number;
+  /** Provider-reported or catalog-estimated cost for this request, in USD. */
+  costUSD?: number;
 }
 
 export interface Task {

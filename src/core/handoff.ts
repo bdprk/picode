@@ -12,6 +12,7 @@ export function buildHandoff(
   events: readonly AgentEvent[],
   cacheLine?: string,
   checkpoints?: ReadonlyArray<{ kind: "wip" | "green"; sha: string; label: string }>,
+  usageTotals?: { inputTokens: number; outputTokens: number; cacheReadTokens: number; costUSD: number },
 ): string {
   const contract = latestContract(events);
   const ledger = latestLedger(events);
@@ -73,6 +74,12 @@ export function buildHandoff(
   lines.push("", `Compactions: ${compactions}`);
   lines.push(`Degradation: ${renderMetrics(measureDegradation(events))}`);
   if (cacheLine) lines.push(`Cache: ${cacheLine}`);
+  if (usageTotals) {
+    const cost = usageTotals.costUSD > 0 ? `$${usageTotals.costUSD.toFixed(4)}` : "cost unavailable";
+    lines.push(
+      `Usage: ${usageTotals.inputTokens} in / ${usageTotals.outputTokens} out / ${usageTotals.cacheReadTokens} cache-read, ${cost}`,
+    );
+  }
   if (checkpoints && checkpoints.length > 0) {
     const greens = checkpoints.filter((record) => record.kind === "green");
     lines.push(

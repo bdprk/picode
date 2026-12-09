@@ -283,6 +283,7 @@ function toUsage(usage: PiUsage | undefined): Usage | undefined {
     cacheReadTokens: usage.cacheRead,
     cacheWriteTokens: usage.cacheWrite,
     totalTokens: usage.totalTokens,
+    ...(usage.cost?.total !== undefined ? { costUSD: usage.cost.total } : {}),
   };
 }
 

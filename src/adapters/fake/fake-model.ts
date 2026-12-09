@@ -72,6 +72,9 @@ export class FakeModel implements ModelPort {
       cacheReadTokens: cached,
       cacheWriteTokens: cached > 0 ? Math.floor((total - cached) * 0.1) : total,
       totalTokens: total,
+      // A cheap catalogue rate, so cost plumbing is exercised without claiming
+      // these are real prices.
+      costUSD: (total / 1_000_000) * 3,
     };
   }
 }

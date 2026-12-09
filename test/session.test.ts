@@ -120,3 +120,22 @@ test("eval reports a clean trace for a well-formed run", async () => {
   assert.deepEqual(report.failed, []);
   assert.ok(report.passed.length >= 6);
 });
+
+test("usage totals accumulate input, output, cache reads and cost", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "read", path: "a.ts" },
+      { kind: "respond", text: "done" },
+    ],
+  });
+
+  await h.session.prompt("do it");
+  const totals = h.session.usageTotalsSnapshot();
+  assert.ok(totals.inputTokens > 0 || totals.cacheReadTokens > 0);
+  assert.ok(totals.outputTokens > 0);
+  assert.ok(totals.costUSD > 0);
+
+  const handoff = h.session.handoff();
+  assert.ok(handoff.includes("Usage:"));
+  assert.ok(handoff.includes("$"));
+});

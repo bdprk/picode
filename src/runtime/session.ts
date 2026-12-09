@@ -50,6 +50,7 @@ export class AgentSession {
   /** A session owns one log; concurrent prompts would interleave its events. */
   private busy = false;
   private readonly cacheObservations: CacheObservation[] = [];
+  private readonly usageTotals = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUSD: 0 };
 
   constructor(private readonly options: SessionOptions) {}
 
@@ -106,6 +107,11 @@ export class AgentSession {
 
   /** Record one provider usage sample so the cache ratio is measurable. */
   observeUsage(seq: number, usage: import("../core/types.js").Usage): void {
+    this.usageTotals.inputTokens += usage.inputTokens ?? 0;
+    this.usageTotals.outputTokens += usage.outputTokens ?? 0;
+    this.usageTotals.cacheReadTokens += usage.cacheReadTokens ?? 0;
+    this.usageTotals.cacheWriteTokens += usage.cacheWriteTokens ?? 0;
+    this.usageTotals.costUSD += usage.costUSD ?? 0;
     this.cacheObservations.push({
       seq,
       at: Date.now(),
@@ -116,6 +122,11 @@ export class AgentSession {
       cacheWriteTokens: usage.cacheWriteTokens ?? 0,
       ...(usage.totalTokens !== undefined ? { totalTokens: usage.totalTokens } : {}),
     });
+  }
+
+  /** Cumulative token and cost totals for the whole session. */
+  usageTotalsSnapshot(): typeof this.usageTotals {
+    return { ...this.usageTotals };
   }
 
   /** Cache hit rate plus the cause of every miss that occurred. */
@@ -145,6 +156,7 @@ export class AgentSession {
     triggerAt: number;
     compactions: number;
     cache: string;
+    usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number; costUSD: number };
   }> {
     const events = this.options.log.all();
     const budget = allocateBudget(this.options.model, this.options.policy);
@@ -162,6 +174,7 @@ export class AgentSession {
       triggerAt: budget.triggerAtTokens,
       compactions: countSwaps(events),
       cache: this.cacheAuditLine(),
+      usage: this.usageTotalsSnapshot(),
     };
   }
 
@@ -178,6 +191,7 @@ export class AgentSession {
       this.options.log.all(),
       this.cacheAuditLine(),
       this.options.checkpoints?.history(),
+      this.usageTotalsSnapshot(),
     );
   }
 }
