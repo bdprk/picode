@@ -10,3 +10,5 @@ upload-list.json
 *.tgz
 
 *.tmp.ts
+
+realtask*/
