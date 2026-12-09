@@ -38,6 +38,12 @@ import { composeSession } from "../runtime/session.js";
 import { ToolRouter } from "../runtime/tool-router.js";
 import { EVAL_TASKS, EXTRA_EVAL_TASKS, type EvalTask } from "./tasks.js";
 
+/**
+ * One task must not hang the whole eval: a stalled provider request would
+ * otherwise block the run forever, since the CLI timeout defaults to none.
+ */
+const EVAL_TIMEOUT_MS = 240_000;
+
 const SCRIPTED_MODEL: ModelInfo = {
   provider: "scripted",
   modelId: "scripted-small",
@@ -121,7 +127,7 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
       contextWindow: realModel.contextWindow,
       maxOutputTokens: realModel.maxTokens,
     };
-    const options = { model: realModel, ...(apiKey ? { apiKey } : {}) };
+    const options = { model: realModel, ...(apiKey ? { apiKey } : {}), requestTimeoutMs: EVAL_TIMEOUT_MS };
     model = new PiModelPort(options);
     summarizer = new PiSummarizer(options);
   } else {
@@ -148,6 +154,7 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
       : {}),
     guards: defaultGuards(),
     preToolGuards: defaultPreToolGuards(),
+    timeoutMs: EVAL_TIMEOUT_MS,
     ...((await checkpoints.isRepo()) ? { checkpoints } : {}),
   });
 

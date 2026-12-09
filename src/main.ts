@@ -24,7 +24,7 @@ Options:
   --cwd <dir>            repository to work in (default: current directory)
   --max-iterations <n>   hard cap on model turns (default: 40)
   --max-tool-calls <n>   hard cap on tool executions
-  --timeout-ms <n>       wall-clock budget for the run
+  --timeout-ms <n>       wall-clock budget, default 1800000 (30 min)
   --context-window <n>   override the model window (testing compaction)
   --no-offload           keep large tool output inline (testing compaction)
   --quiet                only print the final handoff
@@ -53,7 +53,7 @@ export function parseArgs(argv: readonly string[]): Args {
   const positional: string[] = [];
   let cwd = process.cwd();
   let maxToolCalls: number | undefined;
-  let timeoutMs: number | undefined;
+  let timeoutMs: number = 1_800_000;
   let maxIterations: number | undefined;
   let contextWindow: number | undefined;
   let offload = true;
