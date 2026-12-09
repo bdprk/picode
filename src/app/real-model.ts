@@ -27,6 +27,8 @@ import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
 import { PiReviewer } from "../adapters/pi/reviewer.js";
 import { FileDecisionStore, RecordedModelPort } from "../adapters/replay/recorded-model.js";
+import { FileObservationStore, RecordedToolPort } from "../adapters/replay/recorded-tool.js";
+import { FileCommandResultStore, RecordedCommandRunner } from "../adapters/replay/recorded-command.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { checkCommand } from "../core/safety.js";
@@ -214,7 +216,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
   const lessons = new FileLessonsStore(join(config.cwd, ".agent", "lessons.json"));
   const skills = config.skillsDir ? new FileSkillSource(config.skillsDir) : { list: async () => [], body: async () => "" };
   const skillsIndex = await skills.list();
-  const runner = new NodeCommandRunner(config.cwd, commandPolicy);
+  const runner = withRecordedCommands(new NodeCommandRunner(config.cwd, commandPolicy), config);
 
   // The ambient-auth marker means "use the provider's own login"; do not send it.
   const apiKey = resolved.apiKey ?? (chosen.apiKey === AMBIENT_KEY ? undefined : chosen.apiKey);
@@ -252,7 +254,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     summarizer: new PiSummarizer(adapterOptions),
     model: withRecording(new PiModelPort(adapterOptions), config),
     modelInfo,
-    tool: router,
+    tool: withRecordedTools(router, config),
     policy,
     clock: Date.now,
     guards: defaultGuards(),
@@ -297,6 +299,29 @@ function buildHandlersWith(deps: {
 }
 
 /** Whether a real provider looks usable in this environment. */
+function withRecordedCommands(
+  inner: import("../runtime/ports.js").CommandRunner,
+  config: RealModelConfig,
+): import("../runtime/ports.js").CommandRunner {
+  if (config.replayFrom) {
+    return new RecordedCommandRunner(inner, new FileCommandResultStore(config.replayFrom + ".commands"), { mode: "replay" });
+  }
+  if (config.recordTo) {
+    return new RecordedCommandRunner(inner, new FileCommandResultStore(config.recordTo + ".commands"), { mode: "record" });
+  }
+  return inner;
+}
+
+function withRecordedTools(inner: import("../runtime/ports.js").ToolPort, config: RealModelConfig): import("../runtime/ports.js").ToolPort {
+  if (config.replayFrom) {
+    return new RecordedToolPort(inner, new FileObservationStore(config.replayFrom + ".tools"), { mode: "replay" });
+  }
+  if (config.recordTo) {
+    return new RecordedToolPort(inner, new FileObservationStore(config.recordTo + ".tools"), { mode: "record" });
+  }
+  return inner;
+}
+
 function withRecording(inner: import("../runtime/ports.js").ModelPort, config: RealModelConfig): import("../runtime/ports.js").ModelPort {
   if (config.replayFrom) {
     return new RecordedModelPort(inner, new FileDecisionStore(config.replayFrom), { mode: "replay" });
