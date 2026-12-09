@@ -22,8 +22,7 @@ import type { AgentEvent } from "../../core/events.js";
 export const MODEL_TOOLS: Tool[] = [
   {
     name: "contract_set",
-    description:
-      "Record the acceptance contract before changing any code. Every criterion must be a runnable command.",
+    description: "Record the acceptance contract before any code change; criteria must be runnable commands.",
     parameters: {
       type: "object",
       properties: {
@@ -47,7 +46,7 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "acceptance_run",
-    description: "Run every acceptance criterion against the current code and record the results.",
+    description: "Run every acceptance criterion against the current code.",
     parameters: { type: "object", properties: {} },
   },
   {
@@ -73,8 +72,7 @@ export const MODEL_TOOLS: Tool[] = [
 
   {
     name: "task_block",
-    description:
-      "Mark a subtask blocked with a reason. Blocking every remaining task lets the run park instead of retrying.",
+    description: "Mark a subtask blocked with a reason; blocking all remaining lets the run park.",
     parameters: {
       type: "object",
       properties: { id: { type: "string" }, reason: { type: "string" } },
@@ -83,7 +81,7 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "memory_plan",
-    description: "Persist the plan to disk so it survives restarts and compaction.",
+    description: "Persist the plan to disk; survives restarts and compaction.",
     parameters: { type: "object", properties: { plan: { type: "string" } }, required: ["plan"] },
   },
   {
@@ -95,13 +93,12 @@ export const MODEL_TOOLS: Tool[] = [
 
   {
     name: "skill_load",
-    description: "Load a skill body by name; only names and descriptions are listed by default.",
+    description: "Load a skill body by name.",
     parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
   },
   {
     name: "repo_map",
-    description:
-      "Query the repository index for a symbol name or path fragment. Use it before reading whole files.",
+    description: "Query the repository symbol/import index by name or path fragment.",
     parameters: {
       type: "object",
       properties: { query: { type: "string" }, refresh: { type: "boolean" } },
@@ -110,7 +107,7 @@ export const MODEL_TOOLS: Tool[] = [
   {
     name: "test_plan",
     description:
-      "List the tests that can observe the files changed so far. The full suite still gates completion.",
+      "List tests that can observe the changed files; the suite still gates completion.",
     parameters: {
       type: "object",
       properties: { files: { type: "array", items: { type: "string" } } },
@@ -118,7 +115,7 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "read",
-    description: "Read a file inside the workspace, optionally a line range (offset is 1-based).",
+    description: "Read a workspace file, optionally a 1-based line range.",
     parameters: {
       type: "object",
       properties: {
@@ -131,7 +128,7 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "write",
-    description: "Write a file inside the workspace, creating parents as needed.",
+    description: "Write a workspace file, creating parents.",
     parameters: {
       type: "object",
       properties: { path: { type: "string" }, content: { type: "string" } },
@@ -141,7 +138,7 @@ export const MODEL_TOOLS: Tool[] = [
   {
     name: "edit",
     description:
-      "Replace one exact occurrence of oldText with newText. Or, when the block is a named function/export, pass symbol and newText and the whole block is replaced without quoting it.",
+      "Replace oldText with newText; or pass symbol + newText to replace a named block whole.",
     parameters: {
       type: "object",
       properties: {
@@ -155,13 +152,13 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "ls",
-    description: "List a directory inside the workspace.",
+    description: "List a workspace directory.",
     parameters: { type: "object", properties: { path: { type: "string" } } },
   },
   {
     name: "grep",
     description:
-      "Search file contents by regular expression. Use it to find call sites after repo_map locates a symbol.",
+      "Search file contents by regular expression.",
     parameters: {
       type: "object",
       properties: {
@@ -174,17 +171,17 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "bash",
-    description: "Run a shell command inside the workspace. Destructive and remote operations are refused.",
+    description: "Run a shell command inside the workspace; destructive commands are refused.",
     parameters: { type: "object", properties: { command: { type: "string" } }, required: ["command"] },
   },
   {
     name: "history_search",
-    description: "Search earlier events of this run by keyword. Use it when detail may have been compacted away.",
+    description: "Search earlier events of this run by keyword.",
     parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
   },
   {
     name: "history_recover",
-    description: "Read the exact original events for a seq range, or the full text of an offloaded output.",
+    description: "Read exact events for a seq range, or an offloaded output body.",
     parameters: {
       type: "object",
       properties: { from: { type: "number" }, to: { type: "number" }, path: { type: "string" } },

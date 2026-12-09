@@ -214,9 +214,9 @@ Measured, not promised:
 - Compaction precompute runs in the background; the main loop does not wait.
 - Fixed per-turn overhead, measured by the harness's own meter (prompt + tool
   schemas): **1924 tokens with 23 declared tools**, **1651 with the 18 a coding
-  run actually reaches for** (schemas 1560 → 1253; the prompt grew slightly
-  with the already-satisfied rule). The rest stay executable but undeclared.
-  That is ~14% less input on every single turn, for the whole run.
+  run actually reaches for**, and **1559 after the tool descriptions were
+  trimmed too** (schemas 1560 → 1253 → 1161). The rest stay executable but
+  undeclared. That is ~19% less input on every single turn, for the whole run.
 
 There is no 1000x here, and a code change cannot produce one: a run is bounded
 by provider latency and model output, not by this harness. The honest lever is

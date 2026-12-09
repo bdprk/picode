@@ -102,17 +102,18 @@ export function decideParking(
   // an earlier run's edits, checks, and green results must not park a fresh run.
   const scoped = scopeToCurrentRun(events);
 
-  // Completion was attempted many times without ever running the checks.
-  // Edits keep resetting the stall counter, so this needs its own limit: a run
-  // that will not prove itself must park, not burn the iteration cap.
-  const acceptanceRefusals = scoped.filter(
-    (event) => event.type === "system_note" && event.text.startsWith("[GUARD acceptance_"),
+  // Completion was attempted many times and refused every time. Edits keep
+  // resetting the stall counter, so this needs its own limit: a run that will
+  // not prove itself must park, not burn the iteration cap. Any completion
+  // refusal counts, not only acceptance: `red_first_missing` blocks as hard.
+  const completionRefusals = scoped.filter(
+    (event) => event.type === "system_note" && event.text.startsWith("[GUARD"),
   ).length;
-  if (acceptanceRefusals >= policy.staleTurns) {
+  if (completionRefusals >= policy.staleTurns) {
     return {
       park: true,
       reason: "no_progress",
-      detail: `${acceptanceRefusals} completion attempts blocked without an acceptance run`,
+      detail: `${completionRefusals} completion attempts were refused`,
     };
   }
 

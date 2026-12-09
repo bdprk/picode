@@ -257,3 +257,20 @@ test("an untested edit is not a stall until the allowance is spent", () => {
   assert.equal(decision.park, true);
   assert.equal(decision.reason, "no_progress");
 });
+
+test("repeated refusals of any completion guild count, not only acceptance", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "run_started", taskId: "t" },
+    {
+      ...seq(2),
+      type: "contract_recorded",
+      contract: { requirement: "x", criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }], assumptions: [], outOfScope: [], seal: "s", initialExpectation: "red", frozenPaths: [] },
+    },
+  ];
+  for (let i = 0; i < DEFAULT_PARK_POLICY.staleTurns; i++) {
+    events.push({ ...seq(3 + i), type: "system_note", text: "[GUARD red_first_missing] baseline passed before any edit" });
+  }
+  const decision = decideParking(events);
+  assert.equal(decision.park, true);
+  assert.equal(decision.reason, "no_progress");
+});
