@@ -128,3 +128,27 @@ Iterations: 17
 ```
 
 Fresh repository, same task, same provider: complete, 1/1, 94.1% cache.
+
+## Forced 12K window (current code)
+
+The same spec-plus-bug repository, with the window forced to 12 000 tokens and
+tool-output offload left on, triggered real compaction on the current code:
+
+```
+compactions: 4 across runs
+last run:    frozenUpTo 72, 77, 82  tokensBefore 14.7K, 17.4K, 19.6K
+sidecars:    .agent/history/*.jsonl written (up to 266 frozen events)
+```
+
+This run then hit its 480-second wall clock on a slow rotating gateway with 43
+tool calls. The failure is a speed limit, not a compaction fault: each swap
+froze a prefix, wrote the sidecar, and continued from the summary.
+
+Two bugs surfaced while forcing it, both fixed:
+
+- a 12K window had usable = 0, because the default reserve is 16K. The reserve
+  is now capped at a quarter of the window; a run can compact into it.
+- with offload explicitly disabled, a single 28 KB read can exceed the whole
+  usable context. That is now refused with the actual numbers and the remedy
+  (raise the window, or let offload turn the read into a pointer) instead of a
+  bare "compaction produced nothing".
