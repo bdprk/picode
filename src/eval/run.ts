@@ -164,26 +164,44 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
 
 async function main(): Promise<void> {
   const useReal = process.argv.includes("--real");
+  const asJson = process.argv.includes("--json");
   if (useReal && !hasRealModel()) {
     console.error("--real requested but no provider key is present (PI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY)");
     process.exitCode = 1;
     return;
   }
 
-  console.log(`model: ${useReal ? "real provider" : "scripted"}\n`);
+  if (!asJson) console.log(`model: ${useReal ? "real provider" : "scripted"}\n`);
   const results: TaskResult[] = [];
   for (const task of [...EVAL_TASKS, ...EXTRA_EVAL_TASKS]) {
     const result = await runTask(task, useReal);
     results.push(result);
-    console.log(`[${result.status.padEnd(8)}] ${result.id}`);
-    console.log(`  iterations=${result.iterations} compactions=${result.compactions}`);
-    console.log(`  ${renderMetrics(result.metrics)}`);
+    if (!asJson) {
+      console.log(`[${result.status.padEnd(8)}] ${result.id}`);
+      console.log(`  iterations=${result.iterations} compactions=${result.compactions}`);
+      console.log(`  ${renderMetrics(result.metrics)}`);
+    }
   }
 
   const completed = results.filter((result) => result.status === "complete").length;
   const totalCompactions = results.reduce((sum, result) => sum + result.compactions, 0);
   const repeatedReads = results.reduce((sum, result) => sum + result.metrics.repeatedReads, 0);
   const repeatedErrors = results.reduce((sum, result) => sum + result.metrics.repeatedErrors, 0);
+
+  if (asJson) {
+    console.log(
+      JSON.stringify(
+        {
+          model: useReal ? "real" : "scripted",
+          summary: { tasks: results.length, completed, compactions: totalCompactions, repeatedReads, repeatedErrors },
+          results,
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
 
   console.log("\n=== baseline ===");
   console.log(`tasks=${results.length} completed=${completed} compactions=${totalCompactions}`);
