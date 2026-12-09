@@ -71,3 +71,27 @@ A separate run on the same setup completed in 16 iterations with 93.7% cache
 hit rate and 1/1 acceptance, including a live reviewer approval and a green
 checkpoint. Two consecutive live runs completing with different prompt
 phrasings is the current evidence base; a larger corpus is still pending.
+
+## Live compaction run (forced small window)
+
+To prove compaction works with a real model rather than a script, the same
+provider was run against a repository with a 28 KB spec plus a failing test,
+with the window forced to 40 000 tokens and tool-output offload disabled.
+
+```
+Status: complete
+Acceptance: 1/1 passed
+Compactions: 1
+Cache: cache hit 84.5% over 16 responses
+Checkpoints: 2 total, 1 green
+Iterations: 16
+```
+
+The model read the spec, crossed the trigger, the runtime summarized the
+frozen prefix in the background, swapped the view, and continued to a green
+acceptance run. The sidecar holds the exact pre-compaction events, and the
+model finished the task without losing the requirement.
+
+This run also surfaced a Windows-specific bug: a CRLF file could not be
+exact-match edited with the LF text the model sends. The edit tool now retries
+with both sides normalized; a regression test covers it.
