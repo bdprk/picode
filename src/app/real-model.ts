@@ -68,7 +68,12 @@ export interface RealModelSession {
 export function resolveModel(provider?: string, modelId?: string): { provider: string; modelId: string; apiKey?: string } {
   const envProvider = process.env["PI_PROVIDER"];
   const envModel = process.env["PI_MODEL"];
-  const apiKey = process.env["PI_API_KEY"] ?? process.env["ANTHROPIC_API_KEY"] ?? process.env["OPENAI_API_KEY"];
+  const providerKeys: Array<{ provider: string; key: string }> = [
+    { provider: "anthropic", key: process.env["ANTHROPIC_API_KEY"] ?? "" },
+    { provider: "openai", key: process.env["OPENAI_API_KEY"] ?? "" },
+    { provider: "deepseek", key: process.env["DEEPSEEK_API_KEY"] ?? "" },
+  ].filter((entry) => entry.key.length > 0);
+  const apiKey = process.env["PI_API_KEY"] ?? providerKeys[0]?.key;
 
   const chosenProvider = provider ?? envProvider;
   if (chosenProvider) {
@@ -82,7 +87,12 @@ export function resolveModel(provider?: string, modelId?: string): { provider: s
   }
 
   const providers = getBuiltinProviders();
-  const preferred = ["anthropic", "openai", "deepseek", "zai"].find((name) => providers.includes(name as never));
+  // Prefer a provider we actually have a key for; otherwise fall back to the
+  // first known provider and let the request fail with a clear auth error.
+  const keyed = providerKeys.find((entry) => providers.includes(entry.provider as never))?.provider;
+  const preferred =
+    keyed ??
+    ["anthropic", "openai", "deepseek", "zai"].find((name) => providers.includes(name as never));
   if (!preferred) throw new Error("no known provider in the catalog");
   const first = getBuiltinModels(preferred as never)[0]?.id;
   if (!first) throw new Error(`provider ${preferred} has no models`);

@@ -55,3 +55,27 @@ test("an explicit provider/model argument wins over the environment", () => {
 test("an unknown provider fails loudly rather than guessing", () => {
   assert.throws(() => withEnv({ PI_PROVIDER: "not-a-provider", PI_MODEL: undefined }, () => resolveModel()), /no models/);
 });
+
+test("the provider follows the available key when none is named", () => {
+  const chosen = withEnv(
+    {
+      PI_PROVIDER: undefined,
+      PI_MODEL: undefined,
+      PI_API_KEY: undefined,
+      ANTHROPIC_API_KEY: undefined,
+      OPENAI_API_KEY: undefined,
+      DEEPSEEK_API_KEY: "d",
+    },
+    () => resolveModel(),
+  );
+  assert.equal(chosen.provider, "deepseek");
+  assert.equal(chosen.apiKey, "d");
+});
+
+test("an explicit provider still wins over a different key", () => {
+  const chosen = withEnv(
+    { PI_PROVIDER: "anthropic", PI_MODEL: undefined, ANTHROPIC_API_KEY: undefined, DEEPSEEK_API_KEY: "d" },
+    () => resolveModel(),
+  );
+  assert.equal(chosen.provider, "anthropic");
+});
