@@ -235,19 +235,30 @@ A malformed verdict counts as a refusal, never an approval. An *unreachable*
 reviewer is treated as an infrastructure fault: the run stops with
 `reviewer_unavailable` instead of retrying the same completion until the cap.
 
+An empty diff is refused for a change request — except in one stated case: the
+material says the run base already satisfied the requirement. That flag is
+computed, not claimed: the contract was sealed in this run, its seal-time
+baseline passes, the run made no edits, and a check quoted from the user's own
+words passes in that baseline. An invented check that merely passes does not
+count.
+
 ## Acceptance integrity
 
 - **Sealed** — digest over requirement + criteria at Gate 0; criteria are
   append-only, so a revision can add checks but never remove or weaken one.
 - **Red-first** — the first run must fail, or `initialExpectation: "na"` with a
   written reason. A refactor declares why; a fix does not get to skip.
+- **Already satisfied** — a fresh run on a tree a previous run already fixed
+  may complete without edits, but only when a user-named check passes in the
+  seal-time baseline and the run touched nothing. The reviewer is told exactly
+  that; anything weaker is still refused.
 - **Frozen paths** — `frozenPaths` (e.g. `acceptance/`) need a revision event.
 - **Tamper detection** — deleted tests, added `skip`/`only`/`xfail`, and
   tautological assertions are reported.
 
 ## Status
 
-- 320 tests pass; `tsc --noEmit` clean.
+- 326 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help` and runs tasks.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
