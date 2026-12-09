@@ -16,6 +16,7 @@ export function buildHandoff(
   const contract = latestContract(events);
   const ledger = latestLedger(events);
   const completion = [...events].reverse().find((event) => event.type === "run_completed");
+  const failure = [...events].reverse().find((event) => event.type === "run_failed");
   const checks = [...events].reverse().find((event) => event.type === "acceptance_checked");
   const compactions = events.filter((event) => event.type === "compaction_committed").length;
 
@@ -24,8 +25,13 @@ export function buildHandoff(
   const status =
     completion?.type === "run_completed"
       ? completion.status
-      : "partial (run did not reach a terminal event)";
+      : failure?.type === "run_failed"
+        ? "failed"
+        : "partial (run did not reach a terminal event)";
   lines.push("", `Status: ${status}`);
+  if (failure?.type === "run_failed") {
+    lines.push("", `Failure: ${failure.code}`, `- ${failure.message}`);
+  }
 
   if (contract) {
     lines.push("", `Requirement: ${contract.requirement}`);

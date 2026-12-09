@@ -39,7 +39,7 @@ export function detectPhase(events: readonly AgentEvent[]): PhaseSignals {
   for (const event of events) {
     if (event.type === "tool_started") openToolCall = true;
     if (event.type === "tool_completed") openToolCall = false;
-    if (event.type === "run_completed" || event.type === "run_parked") runFinished = true;
+    if (event.type === "run_completed" || event.type === "run_parked" || event.type === "run_failed") runFinished = true;
     if (event.type === "task_updated") {
       const ledger = event.ledger as { subtasks?: Array<{ status: string }> } | undefined;
       justCompletedSubtask = Boolean(ledger?.subtasks?.some((subtask) => subtask.status === "done"));

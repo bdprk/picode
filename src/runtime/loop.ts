@@ -55,7 +55,18 @@ export interface RunOutcome {
   compactions: number;
 }
 
-export async function runAgent(options: RunOptions): Promise<RunOutcome> {
+/** Map a thrown error to the run error taxonomy, for the log and the handoff. */
+export function errorCodeOf(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.startsWith("budget_tools")) return "budget_tools";
+  if (message.startsWith("budget_timeout") || message.includes("TimeoutError")) return "budget_timeout";
+  if (message.startsWith("no_progress")) return "no_progress";
+  if (message.startsWith("context_budget")) return "context_budget";
+  if (message.startsWith("reviewer_unavailable")) return "reviewer_unavailable";
+  return "runtime_error";
+}
+
+async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
   const policy = options.policy ?? DEFAULT_COMPACTION_POLICY;
   const clock = options.clock ?? Date.now;
   const meter = options.meter ?? new TokenMeter(options.model, { safetyFactor: policy.safetyFactor });
@@ -333,5 +344,29 @@ async function assertFits(options: RunOptions, budget: ReturnType<typeof allocat
     throw new Error(
       `context_budget: still ${after.estimate.tokens} tokens after compaction, usable is ${budget.usableTokens}`,
     );
+  }
+}
+
+/**
+ * Public entry point: a failure is recorded before it propagates, so a crash
+ * still leaves a terminal event and a handoff that says what happened.
+ */
+export async function runAgent(options: RunOptions): Promise<RunOutcome> {
+  try {
+    return await runAgentBody(options);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    try {
+      await options.log.append({
+        type: "run_failed",
+        runId: options.runId,
+        ts: (options.clock ?? Date.now)(),
+        code: errorCodeOf(error),
+        message: message.slice(0, 800),
+      });
+    } catch {
+      // Logging must never mask the original failure.
+    }
+    throw error;
   }
 }
