@@ -27,7 +27,7 @@ import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
 import { defaultGuards, defaultPreToolGuards } from "../app/compose.js";
-import { hasRealModel, resolveModel } from "../app/real-model.js";
+import { getModelObject, hasRealModel, resolveModel } from "../app/real-model.js";
 import { DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
 import { measureDegradation, renderMetrics } from "../core/metrics.js";
 import { checkCommand } from "../core/safety.js";
@@ -114,15 +114,14 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
   let summarizer;
   if (useReal) {
     const chosen = resolveModel();
-    const { getBuiltinModel } = await import("@earendil-works/pi-ai/providers/all");
-    const realModel = getBuiltinModel(chosen.provider as never, chosen.modelId as never);
+    const { model: realModel, apiKey } = getModelObject(chosen.provider, chosen.modelId);
     modelInfo = {
       provider: chosen.provider,
       modelId: chosen.modelId,
       contextWindow: realModel.contextWindow,
       maxOutputTokens: realModel.maxTokens,
     };
-    const options = { model: realModel };
+    const options = { model: realModel, ...(apiKey ? { apiKey } : {}) };
     model = new PiModelPort(options);
     summarizer = new PiSummarizer(options);
   } else {
@@ -165,6 +164,8 @@ async function runTask(task: EvalTask, useReal: boolean): Promise<TaskResult> {
 async function main(): Promise<void> {
   const useReal = process.argv.includes("--real");
   const asJson = process.argv.includes("--json");
+  const taskIndex = process.argv.indexOf("--task");
+  const onlyTask = taskIndex >= 0 ? process.argv[taskIndex + 1] : undefined;
   if (useReal && !hasRealModel()) {
     console.error("--real requested but no provider key is present (PI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY)");
     process.exitCode = 1;
@@ -173,7 +174,8 @@ async function main(): Promise<void> {
 
   if (!asJson) console.log(`model: ${useReal ? "real provider" : "scripted"}\n`);
   const results: TaskResult[] = [];
-  for (const task of [...EVAL_TASKS, ...EXTRA_EVAL_TASKS]) {
+  const tasks = [...EVAL_TASKS, ...EXTRA_EVAL_TASKS].filter((task) => !onlyTask || task.id === onlyTask);
+  for (const task of tasks) {
     const result = await runTask(task, useReal);
     results.push(result);
     if (!asJson) {

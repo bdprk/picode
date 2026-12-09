@@ -103,6 +103,16 @@ function buildExternalModel(provider: ExternalProvider, modelId: string): { mode
   return { model, ...(provider.apiKey ? { apiKey: provider.apiKey } : {}) };
 }
 
+/** Resolve a concrete pi-ai model object, from the catalog or a local gateway. */
+export function getModelObject(provider: string, modelId: string): { model: Model<string>; apiKey?: string } {
+  const external = loadExternalProviders();
+  const externalProvider = external[provider];
+  const ext = externalProvider ? buildExternalModel(externalProvider, modelId) : null;
+  if (ext) return ext;
+  const builtin = getBuiltinModel(provider as never, modelId as never);
+  return { model: builtin };
+}
+
 export interface RealModelConfig {
   cwd: string;
   provider: string;
@@ -149,6 +159,13 @@ export function resolveModel(provider?: string, modelId?: string): { provider: s
 
   const providers = getBuiltinProviders();
   const external = loadExternalProviders();
+  if (!envProvider && !apiKey && Object.keys(external).length > 0) {
+    // A local Pi gateway is configured; use it unless told otherwise.
+    const first = Object.values(external).find((provider) => provider.models.length > 0);
+    if (first) {
+      return { provider: first.name, modelId: first.models[0]?.id ?? "", ...(first.apiKey ? { apiKey: first.apiKey } : {}) };
+    }
+  }
   if (envProvider && external[envProvider]) {
     const provider = external[envProvider];
     const id = modelId ?? envModel ?? provider.models[0]?.id;
@@ -169,10 +186,8 @@ export function resolveModel(provider?: string, modelId?: string): { provider: s
 
 export async function buildRealModelSession(config: RealModelConfig): Promise<RealModelSession> {
   const chosen = resolveModel(config.provider, config.modelId);
-  const external = loadExternalProviders();
-  const externalProvider = external[chosen.provider];
-  const ext = externalProvider ? buildExternalModel(externalProvider, chosen.modelId) : null;
-  const model = ext ? ext.model : getBuiltinModel(chosen.provider as never, chosen.modelId as never);
+  const resolved = getModelObject(chosen.provider, chosen.modelId);
+  const model = resolved.model;
 
   const modelInfo: ModelInfo = {
     provider: chosen.provider,
@@ -190,7 +205,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
   const runner = new NodeCommandRunner(config.cwd, commandPolicy);
 
   // The ambient-auth marker means "use the provider's own login"; do not send it.
-  const apiKey = ext?.apiKey ?? (chosen.apiKey === AMBIENT_KEY ? undefined : chosen.apiKey);
+  const apiKey = resolved.apiKey ?? (chosen.apiKey === AMBIENT_KEY ? undefined : chosen.apiKey);
   // One stable id for the whole session: it is what keeps a long conversation
   // on one provider cache shard instead of drifting between them.
   const sessionId = `picode-${process.pid}-${Date.now().toString(36)}`;
