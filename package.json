@@ -11,7 +11,8 @@
     "demo": "tsx src/demo.ts",
     "demo:long-task": "tsx src/demo-long-task.ts",
     "cli": "tsx src/cli.ts",
-    "demo:repo": "tsx src/demo-repo.ts"
+    "demo:repo": "tsx src/demo-repo.ts",
+    "demo:pi": "tsx src/demo-pi.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

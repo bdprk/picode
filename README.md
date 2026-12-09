@@ -61,6 +61,7 @@ npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
 npm run demo:repo         # same, inside a real git repo, with checkpoints
+npm run demo:pi           # full run through the real pi-ai adapter (faux provider, no key)
 npx tsx src/eval/run.ts   # eval baseline over 4 real tasks (scripted model)
 npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /quit
