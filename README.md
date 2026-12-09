@@ -74,7 +74,8 @@ npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
 # or install the CLI and use it directly:
 npm install -g ./picode-0.1.0.tgz
-picode "<task>" --cwd <repo> --timeout-ms 600000
+picode "<task>" --cwd <repo> --timeout-ms 600000   # streams tool calls and guard notes
+picode "<task>" --quiet                          # only the final handoff
 ```
 
 Real model (needs a provider key; without one the fake script is used):

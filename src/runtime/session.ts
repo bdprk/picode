@@ -44,12 +44,14 @@ export interface SessionOptions {
   timeoutMs?: number;
   maxIterations?: number;
   autoRollbackThreshold?: number;
+  onEvent?: (event: import("../core/events.js").AgentEvent) => void;
 }
 
 export class AgentSession {
   private runCounter = 0;
   /** A session owns one log; concurrent prompts would interleave its events. */
   private busy = false;
+  private listener: ((event: import("../core/events.js").AgentEvent) => void) | undefined;
   private readonly cacheObservations: CacheObservation[] = [];
   private readonly usageTotals = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUSD: 0 };
 
@@ -90,11 +92,20 @@ export class AgentSession {
       ...(this.options.autoRollbackThreshold !== undefined
         ? { autoRollbackThreshold: this.options.autoRollbackThreshold }
         : {}),
+      onEvent: (event) => {
+        this.options.onEvent?.(event);
+        this.listener?.(event);
+      },
       ...(this.options.maxToolCalls ? { maxToolCalls: this.options.maxToolCalls } : {}),
       ...(this.options.timeoutMs ? { timeoutMs: this.options.timeoutMs } : {}),
       onUsage: (seq, usage) => this.observeUsage(seq, usage),
       ...(this.options.checkpoints ? { checkpoints: this.options.checkpoints } : {}),
     });
+  }
+
+  /** Attach a progress listener; it never affects execution. */
+  onEvent(listener: (event: import("../core/events.js").AgentEvent) => void): void {
+    this.listener = listener;
   }
 
   /** Manual `/compact`. Blocking: the caller sees the swap when it returns. */

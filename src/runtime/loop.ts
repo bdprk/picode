@@ -44,6 +44,8 @@ export interface RunOptions {
   onContext?: (event: "assembled" | "swapped") => void;
   /** Observed provider usage per turn, for cache metering. */
   onUsage?: (seq: number, usage: import("../core/types.js").Usage) => void;
+  /** Progress callback; a throwing listener must never break the run. */
+  onEvent?: (event: AgentEvent) => void;
   /** Restore the last green checkpoint after this many failed acceptance runs. */
   autoRollbackThreshold?: number;
   /** Recoverability: a cheap snapshot after every tool batch. */
@@ -68,6 +70,19 @@ export function errorCodeOf(error: unknown): string {
   return "runtime_error";
 }
 
+async function appendEvent(
+  options: RunOptions,
+  draft: import("./ports.js").AgentEventDraft,
+): Promise<AgentEvent> {
+  const event = await options.log.append(draft);
+  try {
+    options.onEvent?.(event);
+  } catch {
+    // A progress listener is not allowed to affect execution.
+  }
+  return event;
+}
+
 async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
   const policy = options.policy ?? DEFAULT_COMPACTION_POLICY;
   const clock = options.clock ?? Date.now;
@@ -83,8 +98,8 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
   const budget = allocateBudget(options.model, policy);
   const offloadPolicy = options.offloadPolicy ?? DEFAULT_OFFLOAD_POLICY;
 
-  await options.log.append({ type: "run_started", runId: options.runId, ts: clock(), taskId: options.task.id });
-  await options.log.append({
+  await appendEvent(options, { type: "run_started", runId: options.runId, ts: clock(), taskId: options.task.id });
+  await appendEvent(options, {
     type: "user_message",
     runId: options.runId,
     ts: clock(),
@@ -116,15 +131,15 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
     if (decision.kind === "respond") {
       const parking = decideParking(options.log.all());
       if (parking.park) {
-        await options.log.append({
+        await appendEvent(options, {
           type: "run_parked",
           runId: options.runId,
           ts: clock(),
           reason: parking.reason ?? "unknown",
           detail: parking.detail ?? "",
         });
-        await options.log.append({ type: "assistant_message", runId: options.runId, ts: clock(), text: decision.content });
-        await options.log.append({
+        await appendEvent(options, { type: "assistant_message", runId: options.runId, ts: clock(), text: decision.content });
+        await appendEvent(options, {
           type: "run_completed",
           runId: options.runId,
           ts: clock(),
@@ -148,7 +163,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
       .map((guard) => guard(options.log.all(), decision.intent))
       .find((result) => result !== null);
     if (refused) {
-      await options.log.append({
+      await appendEvent(options, {
         type: "system_note",
         runId: options.runId,
         ts: clock(),
@@ -158,7 +173,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
     }
 
     const toolCallId = `${options.runId}-${iteration}`;
-    await options.log.append({
+    await appendEvent(options, {
       type: "tool_started",
       runId: options.runId,
       ts: clock(),
@@ -174,7 +189,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
 
     const started = clock();
     const observation = await options.toolPort.execute(decision.intent, signal);
-    await options.log.append({
+    await appendEvent(options, {
       type: "tool_completed",
       runId: options.runId,
       ts: clock(),
@@ -189,7 +204,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
     // and keep head + tail + a pointer inline, so compaction runs less often.
     if (options.sidecar && shouldOffload(observation.output, offloadPolicy)) {
       const path = await options.sidecar.write(observation.output);
-      await options.log.append({
+      await appendEvent(options, {
         type: "output_offloaded",
         runId: options.runId,
         ts: clock(),
@@ -200,7 +215,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
       });
     }
 
-    await options.log.append({
+    await appendEvent(options, {
       type: "observation_added",
       runId: options.runId,
       ts: clock(),
@@ -226,7 +241,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
   }
 
   const result = `stopped after ${maxIterations} iterations`;
-  await options.log.append({ type: "run_completed", runId: options.runId, ts: clock(), status: "partial", result });
+  await appendEvent(options, { type: "run_completed", runId: options.runId, ts: clock(), status: "partial", result });
   return { status: "partial", result, iterations: maxIterations, compactions };
 }
 
@@ -241,7 +256,7 @@ async function tryComplete(
     .map((guard) => guard(options.log.all()))
     .find((result) => result !== null);
   if (violation) {
-    await options.log.append({
+    await appendEvent(options, {
       type: "system_note",
       runId: options.runId,
       ts: clock(),
@@ -264,13 +279,13 @@ async function tryComplete(
         const green = [...options.checkpoints.history()].reverse().find((record) => record.kind === "green");
         const restored = await options.checkpoints.rollbackToGreen();
         if (restored) {
-          await options.log.append({
+          await appendEvent(options, {
             type: "rollback_performed",
             runId: options.runId,
             ts: clock(),
             sha: green?.sha ?? "",
           });
-          await options.log.append({
+          await appendEvent(options, {
             type: "system_note",
             runId: options.runId,
             ts: clock(),
@@ -291,7 +306,7 @@ async function tryComplete(
       throw new Error(`reviewer_unavailable: ${verdict.issues.join(" | ")}`);
     }
     if (!verdict.approved) {
-      await options.log.append({
+      await appendEvent(options, {
         type: "system_note",
         runId: options.runId,
         ts: clock(),
@@ -312,13 +327,13 @@ async function tryComplete(
     await options.checkpoints.green(`acceptance passed at seq ${options.log.size}`, options.log.size);
   }
 
-  await options.log.append({
+  await appendEvent(options, {
     type: "assistant_message",
     runId: options.runId,
     ts: clock(),
     text: decision.content,
   });
-  await options.log.append({
+  await appendEvent(options, {
     type: "run_completed",
     runId: options.runId,
     ts: clock(),
@@ -397,8 +412,8 @@ export async function runAgent(options: RunOptions): Promise<RunOutcome> {
   } catch (error) {
     if (error instanceof ParkedError) {
       const ts = (options.clock ?? Date.now)();
-      await options.log.append({ type: "run_parked", runId: options.runId, ts, reason: error.reason, detail: error.detail });
-      await options.log.append({
+      await appendEvent(options, { type: "run_parked", runId: options.runId, ts, reason: error.reason, detail: error.detail });
+      await appendEvent(options, {
         type: "run_completed",
         runId: options.runId,
         ts,
@@ -410,7 +425,7 @@ export async function runAgent(options: RunOptions): Promise<RunOutcome> {
     }
     const message = error instanceof Error ? error.message : String(error);
     try {
-      await options.log.append({
+      await appendEvent(options, {
         type: "run_failed",
         runId: options.runId,
         ts: (options.clock ?? Date.now)(),

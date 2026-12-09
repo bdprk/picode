@@ -27,6 +27,7 @@ Options:
   --timeout-ms <n>       wall-clock budget for the run
   --context-window <n>   override the model window (testing compaction)
   --no-offload           keep large tool output inline (testing compaction)
+  --quiet                only print the final handoff
   -h, --help             show this help
 
 Environment:
@@ -44,6 +45,7 @@ interface Args {
   maxIterations?: number;
   contextWindow?: number;
   offload: boolean;
+  quiet: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Args {
@@ -54,6 +56,7 @@ export function parseArgs(argv: readonly string[]): Args {
   let maxIterations: number | undefined;
   let contextWindow: number | undefined;
   let offload = true;
+  let quiet = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -73,6 +76,8 @@ export function parseArgs(argv: readonly string[]): Args {
       if (Number.isFinite(value)) contextWindow = value;
     } else if (arg === "--no-offload") {
       offload = false;
+    } else if (arg === "--quiet" || arg === "-q") {
+      quiet = true;
     } else if (arg !== undefined) {
       positional.push(arg);
     }
@@ -90,6 +95,7 @@ export function parseArgs(argv: readonly string[]): Args {
     ...(maxIterations !== undefined ? { maxIterations } : {}),
     ...(contextWindow !== undefined ? { contextWindow } : {}),
     offload,
+    quiet,
   };
 }
 
@@ -124,6 +130,29 @@ async function main(): Promise<void> {
     ...(args.contextWindow !== undefined ? { contextWindowOverride: args.contextWindow } : {}),
     offload: args.offload,
   });
+
+  if (!args.quiet) {
+    session.onEvent((event) => {
+      switch (event.type) {
+        case "tool_started":
+          console.log(`  -> ${event.name} ${JSON.stringify(event.input).slice(0, 120)}`);
+          break;
+        case "tool_completed":
+          console.log(`     ${event.status}`);
+          break;
+        case "compaction_committed":
+          console.log(`  [compaction] checkpoint up to seq ${event.frozenUpTo}`);
+          break;
+        case "system_note":
+          if (event.text.startsWith("[GUARD") || event.text.startsWith("[REFUSED") || event.text.startsWith("[REVIEW")) {
+            console.log(`  ! ${event.text.slice(0, 160)}`);
+          }
+          break;
+        default:
+          break;
+      }
+    });
+  }
 
   const outcome = await session.prompt(args.prompt);
   console.log(session.handoff());
