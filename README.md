@@ -8,8 +8,10 @@ Built on the pi ecosystem, but deliberately **only** on `@earendil-works/pi-ai`
 (model calls). The loop, the event log, and compaction belong to this project —
 see [docs/adr/0001-pi-integration.md](docs/adr/0001-pi-integration.md). The
 compaction design is recorded in
-[docs/adr/0002-recoverable-compaction.md](docs/adr/0002-recoverable-compaction.md),
-and a real-provider run is written up in [docs/live-run.md](docs/live-run.md).
+[docs/adr/0002-recoverable-compaction.md](docs/adr/0002-recoverable-compaction.md);
+what a fresh run may inherit from earlier ones in
+[docs/adr/0003-run-scoped-evidence.md](docs/adr/0003-run-scoped-evidence.md).
+A real-provider run is written up in [docs/live-run.md](docs/live-run.md).
 
 ## Core idea
 
