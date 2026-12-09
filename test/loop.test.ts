@@ -184,3 +184,24 @@ test("two concurrent prompts on one session are refused", async () => {
   await assert.rejects(() => h.session.prompt("second"), /session_busy/);
   await first;
 });
+
+test("a run that never runs acceptance parks instead of spinning to the cap", async () => {
+  // Seen in a real eval task: the model kept answering "done" and the guard
+  // refused the completion 22 times, ending at the iteration cap. A run that
+  // will not prove itself should park with a reason instead.
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: contract },
+      ...Array.from({ length: 15 }, (_, i) => ({ kind: "respond" as const, text: `done ${i}` })),
+    ],
+    guards: [requireAcceptancePass],
+    projectMap: undefined,
+  });
+
+  const outcome = await h.session.prompt("make it pass");
+  assert.equal(outcome.status, "partial");
+  assert.ok(outcome.iterations <= 12, `iterations must be bounded, got ${outcome.iterations}`);
+  const parked = h.log.all().filter((event) => event.type === "run_parked");
+  assert.equal(parked.length, 1);
+  assert.equal(parked[0]?.reason, "no_progress");
+});

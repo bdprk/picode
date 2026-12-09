@@ -102,6 +102,20 @@ export function decideParking(
   // an earlier run's edits, checks, and green results must not park a fresh run.
   const scoped = scopeToCurrentRun(events);
 
+  // Completion was attempted many times without ever running the checks.
+  // Edits keep resetting the stall counter, so this needs its own limit: a run
+  // that will not prove itself must park, not burn the iteration cap.
+  const acceptanceRefusals = scoped.filter(
+    (event) => event.type === "system_note" && event.text.startsWith("[GUARD acceptance_"),
+  ).length;
+  if (acceptanceRefusals >= policy.staleTurns) {
+    return {
+      park: true,
+      reason: "no_progress",
+      detail: `${acceptanceRefusals} completion attempts blocked without an acceptance run`,
+    };
+  }
+
   // An untested edit is unverified work, not a stall — but only while the agent
   // is still working on it. A model that keeps answering without ever checking
   // its own edit is stalling, not progressing.

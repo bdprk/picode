@@ -163,6 +163,23 @@ test("review rejections from an earlier run do not count against the current one
   assert.equal(countReviewRejections(events), 1, "only the current run's rejection counts");
 });
 
+test("repeated blocked completions without an acceptance run park the run", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "run_started", taskId: "t" },
+    {
+      ...seq(2),
+      type: "contract_recorded",
+      contract: { requirement: "x", criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }], assumptions: [], outOfScope: [], seal: "s", initialExpectation: "red", frozenPaths: [] },
+    },
+  ];
+  for (let i = 0; i < DEFAULT_PARK_POLICY.staleTurns; i++) {
+    events.push({ ...seq(3 + i), type: "system_note", text: "[GUARD acceptance_not_run] run the checks" });
+  }
+  const decision = decideParking(events);
+  assert.equal(decision.park, true);
+  assert.equal(decision.reason, "no_progress");
+});
+
 test("an earlier run's green acceptance does not shorten the new run's leash", () => {
   const events: AgentEvent[] = [
     { ...seq(1), type: "run_started", taskId: "old" },
