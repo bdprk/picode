@@ -66,7 +66,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 303 tests
+npm test                  # 320 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -79,9 +79,9 @@ npm run verify            # typecheck + tests + the pi-adapter demo
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
 # or install the CLI and use it directly:
-npm install -g ./picode-0.1.0.tgz
+npm pack && npm install -g ./picode-0.1.0.tgz
 picode "<task>" --cwd <repo> --timeout-ms 600000   # streams tool calls and guard notes
-picode "<task>" --quiet                          # only the final handoff
+picode "<task>" --quiet                          # only the final handoff (30 min budget by default)
 ```
 
 Real model (needs a provider key; without one the fake script is used):
@@ -234,7 +234,9 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Status
 
-- 303 tests pass; `tsc --noEmit` clean.
+- 320 tests pass; `tsc --noEmit` clean.
+- The package is installable: `npm pack` produces an 88 KB tarball, and a
+  global install answers `picode --version` / `--help` and runs tasks.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
@@ -263,7 +265,8 @@ reviewer is treated as an infrastructure fault: the run stops with
   file. Red-first is the stronger defence.
 - The repo map is regex-based, not tree-sitter; it misses dynamic imports and
   languages beyond the supported declaration forms.
-- The eval baseline is scripted; no real-provider baseline has been recorded.
+- The real-provider baseline is six tasks on one fast model, one run each.
+  Numbers move between runs, so it is a regression yardstick, not a benchmark.
 - Automatic rollback is conservative: it restores the last green checkpoint at
   most once per run, after repeated acceptance failures.
 
