@@ -7,6 +7,7 @@ import {
   hasOpenWork,
   latestLedger,
   renderLedger,
+  setLastGreenCommit,
   setSubtaskStatus,
   touchFiles,
 } from "../src/core/task-ledger.js";
@@ -55,4 +56,12 @@ test("latestLedger takes the newest snapshot from the log", () => {
   ];
   assert.equal(latestLedger(events)?.requirement, "second");
   assert.equal(latestLedger([]), null);
+});
+test("a green commit is recorded on the ledger", () => {
+  let ledger = createLedger("x");
+  ledger = addSubtask(ledger, { id: "s1", goal: "g" });
+  assert.equal(ledger.lastGreenCommit, undefined);
+  ledger = setLastGreenCommit(ledger, "abc123");
+  assert.equal(ledger.lastGreenCommit, "abc123");
+  assert.ok(renderLedger(ledger).includes("last green commit: abc123"));
 });

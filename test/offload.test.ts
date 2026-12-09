@@ -144,3 +144,22 @@ test("offload reduces the assembled context size", async () => {
   void InMemorySidecarStore;
   void FakeSummarizer;
 });
+test("history renders a checkpoint event and truncates a huge range", () => {
+  const events: AgentEvent[] = [
+    {
+      runId: "r",
+      seq: 1,
+      ts: 1,
+      type: "compaction_committed",
+      frozenUpTo: 0,
+      sidecarPath: "mem://h",
+      shards: {},
+      summary: "checkpoint text",
+      reason: "auto",
+    },
+    { runId: "r", seq: 2, ts: 2, type: "user_message", text: "x".repeat(30_000) },
+  ];
+  const text = renderRange(events, 1, 2, 1_000);
+  assert.ok(text.includes("checkpoint up to seq 0"));
+  assert.ok(text.includes("range truncated"));
+});
