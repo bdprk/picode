@@ -185,7 +185,8 @@ export function composeSession(
   const clock = ports.clock ?? Date.now;
   const budget = allocateBudget(ports.modelInfo, policy);
   const meter = new TokenMeter(ports.modelInfo, { safetyFactor: policy.safetyFactor });
-  const runId = ports.runId ?? "session";
+  // A time-scoped default avoids reusing run ids after a restart in the same log.
+  const runId = ports.runId ?? `session-${Date.now().toString(36)}`;
 
   const compaction = new CompactionService({
     runId,

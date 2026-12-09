@@ -171,3 +171,15 @@ test("a full read returns the whole file without a range header", async () => {
   const result = await tools.execute({ name: "read", arguments: { path: "small.txt" } }, new AbortController().signal);
   assert.equal(result.output, "a\nb\nc\n");
 });
+
+test("a log with a truncated final line still opens and keeps valid events", async () => {
+  const dir = await tempDir("pi-log-trunc-");
+  const path = join(dir, "run.jsonl");
+  const good = JSON.stringify({ runId: "r", seq: 1, ts: 1, type: "user_message", text: "ok" });
+  await writeFile(path, `${good}\n{"runId":"r","seq":2,"ts":2,"type":"assistant_mess`, "utf8");
+
+  const log = await FileRunLog.open(path);
+  assert.equal(log.size, 1);
+  assert.equal(log.skippedLines, 1);
+  assert.equal(log.all()[0]?.seq, 1);
+});

@@ -9,6 +9,8 @@ import type { AgentEventDraft, RunLog } from "../../runtime/ports.js";
 export class FileRunLog implements RunLog {
   private readonly events: AgentEvent[] = [];
   private lastSeq = 0;
+  /** Lines skipped because a crash left them unparseable. */
+  skippedLines = 0;
 
   private constructor(private readonly filePath: string) {}
 
@@ -23,9 +25,16 @@ export class FileRunLog implements RunLog {
     }
     for (const line of text.split("\n")) {
       if (!line.trim()) continue;
-      const event = JSON.parse(line) as AgentEvent;
-      log.events.push(event);
-      if (event.seq > log.lastSeq) log.lastSeq = event.seq;
+      try {
+        const event = JSON.parse(line) as AgentEvent;
+        log.events.push(event);
+        if (event.seq > log.lastSeq) log.lastSeq = event.seq;
+      } catch {
+        // A crash can leave a truncated final line. Skip the damaged line
+        // instead of making the whole session unopenable; the events before it
+        // are still valid and replayable.
+        log.skippedLines += 1;
+      }
     }
     return log;
   }
