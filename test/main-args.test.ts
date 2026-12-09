@@ -23,3 +23,28 @@ test("parses cwd and budgets", () => {
 test("an empty prompt is refused", () => {
   assert.throws(() => parseArgs(["--cwd", "."]), /usage:/);
 });
+
+test("an unknown option is refused, not silently ignored", () => {
+  assert.throws(() => parseArgs(["do it", "--cd", "../elsewhere"]), /unknown option --cd/);
+  assert.throws(() => parseArgs(["do it", "--max-iteration", "3"]), /unknown option --max-iteration/);
+});
+
+test("a numeric option without a number is refused", () => {
+  assert.throws(() => parseArgs(["do it", "--timeout-ms"]), /--timeout-ms needs a number/);
+  assert.throws(() => parseArgs(["do it", "--timeout-ms", "--quiet"]), /--timeout-ms needs a number/);
+});
+
+test("the documented options still parse", () => {
+  const args = parseArgs([
+    "do it",
+    "--cwd", ".",
+    "--max-iterations", "5",
+    "--context-window", "40000",
+    "--no-offload",
+  ]);
+  assert.equal(args.prompt, "do it");
+  assert.equal(args.maxIterations, 5);
+  assert.equal(args.contextWindow, 40000);
+  assert.equal(args.offload, false);
+  assert.equal(args.timeoutMs, 1_800_000);
+});

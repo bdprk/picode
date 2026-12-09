@@ -59,26 +59,36 @@ export function parseArgs(argv: readonly string[]): Args {
   let offload = true;
   let quiet = false;
 
+  // A typo must stop the run, not run the task in the wrong repository with
+  // flags ignored: an unknown option is a usage error.
+  const numeric = (raw: string | undefined, label: string): number => {
+    const value = Number(raw);
+    if (raw === undefined || !Number.isFinite(value)) {
+      throw new Error(`usage: ${label} needs a number, got ${raw === undefined ? "nothing" : JSON.stringify(raw)}`);
+    }
+    return value;
+  };
+
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--cwd") {
-      cwd = resolve(argv[++i] ?? ".");
+      const value = argv[++i];
+      if (!value) throw new Error("usage: --cwd needs a directory");
+      cwd = resolve(value);
     } else if (arg === "--max-tool-calls") {
-      const value = Number(argv[++i]);
-      if (Number.isFinite(value)) maxToolCalls = value;
+      maxToolCalls = numeric(argv[++i], "--max-tool-calls");
     } else if (arg === "--timeout-ms") {
-      const value = Number(argv[++i]);
-      if (Number.isFinite(value)) timeoutMs = value;
+      timeoutMs = numeric(argv[++i], "--timeout-ms");
     } else if (arg === "--max-iterations") {
-      const value = Number(argv[++i]);
-      if (Number.isFinite(value)) maxIterations = value;
+      maxIterations = numeric(argv[++i], "--max-iterations");
     } else if (arg === "--context-window") {
-      const value = Number(argv[++i]);
-      if (Number.isFinite(value)) contextWindow = value;
+      contextWindow = numeric(argv[++i], "--context-window");
     } else if (arg === "--no-offload") {
       offload = false;
     } else if (arg === "--quiet" || arg === "-q") {
       quiet = true;
+    } else if (arg !== undefined && arg.startsWith("-")) {
+      throw new Error(`usage: unknown option ${arg} (see --help)`);
     } else if (arg !== undefined) {
       positional.push(arg);
     }
