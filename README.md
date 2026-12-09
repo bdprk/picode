@@ -24,7 +24,9 @@ rebuilt from those, so compaction evicts cache instead of destroying memory.
    `contract_revise` records a reason and re-seals.
 2. **No proof, no completion.** The checks must fail first (red), then pass
    after the repair, on the *current* tree. A pass on untouched code proves
-   nothing and is refused.
+   nothing and is refused. Evidence recorded before the latest seal — or in an
+   earlier run in the same repository — is stale: a fresh run proves the tree
+   it actually has, even when it believes the work is already done.
 3. **No prompts for safety.** Unknown tools, destructive commands, and paths
    escaping the workspace are refused before execution. Tool subprocesses get a
    minimal environment.
@@ -33,14 +35,18 @@ rebuilt from those, so compaction evicts cache instead of destroying memory.
    destructive command cannot destroy what is already proven.
 5. **Partial is a legal terminal state.** A run that cannot finish says so and
    lists what is missing and why. Parking is explicit: every remaining subtask
-   blocked, a failure retried past its allowance, or many turns with no passing
-   acceptance. A parked run reports `partial` with the reason, never `complete`.
+   blocked, a failure retried past its allowance, repeated completion attempts
+   blocked without acceptance, or many turns with no passing acceptance. A
+   parked run reports `partial` with the reason, never `complete`.
 6. **Anchors survive compaction.** The requirement, user constraints, and every
    acceptance check are collected from the log and verified after assembly; any
    that the summary dropped are forced back in.
 7. **Narrative may drift, facts may not.** Summaries are iterative; the fact
    ledger, failure memory, degradation metrics, and cache numbers are computed
-   from the log.
+   from the log. Conversation is replayed only for the current session: an
+   earlier process in the same repository contributes facts (checkpoint, ledger,
+   lessons), never its prose, so the model cannot inherit a stale belief like
+   "already fixed".
 
 ## Architecture
 

@@ -56,6 +56,10 @@ npx tsx src/eval/run.ts --json   # eval baseline, machine-readable
   on every turn whether or not the model uses it.
 - No code edit without a sealed acceptance contract.
 - Acceptance must be red first, green after the last edit.
+- Acceptance evidence from before the latest seal or from an earlier run in the
+  same repository is stale: a fresh run proves the tree it actually has.
+- Raw conversation is replayed only for the current session; earlier runs
+  contribute facts (checkpoint, ledger, lessons), never their prose.
 - A tool call and its result are never split by a compaction swap.
 - Volatile state never precedes the stable head in the request.
 - A parked run is `partial`, never `complete`.
