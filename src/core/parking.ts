@@ -95,6 +95,12 @@ export function decideParking(
   // when a contract exists — an investigative task with no acceptance checks is
   // allowed to take as long as it needs.
   if (!latestContract(events)) return { park: false };
+
+  // An untested edit is unverified work, not a stall: give it a chance to run.
+  const lastEdit = lastEditSeq(events);
+  const lastCheck = lastAcceptanceSeq(events);
+  if (lastEdit > lastCheck) return { park: false };
+
   const lastPass = findLastPassingAcceptance(events);
   const turnsSince = countTurnsAfter(events, lastPass);
   if (turnsSince >= policy.staleTurns) {
@@ -106,6 +112,29 @@ export function decideParking(
   }
 
   return { park: false };
+}
+
+function lastEditSeq(events: readonly AgentEvent[]): number {
+  let last = 0;
+  for (const event of events) {
+    if (
+      event.type === "tool_completed" &&
+      event.status === "success" &&
+      (event.name === "edit" || event.name === "write")
+    ) {
+      last = Math.max(last, event.seq);
+    }
+  }
+  return last;
+}
+
+function lastAcceptanceSeq(events: readonly AgentEvent[]): number {
+  let last = 0;
+  for (const event of events) {
+    if (event.type === "acceptance_checked") last = Math.max(last, event.seq);
+    if (event.type === "baseline_checked") last = Math.max(last, event.seq);
+  }
+  return last;
 }
 
 function findLastPassingAcceptance(events: readonly AgentEvent[]): number {

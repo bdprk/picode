@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { AgentEvent } from "../src/core/events.js";
-import { auditReadBeforeEdit, requireReadBeforeEdit, requireTestsAfterEdits } from "../src/core/guard.js";
+import {
+  auditReadBeforeEdit,
+  isFrozenCandidate,
+  requireFrozenAcceptancePaths,
+  requireReadBeforeEdit,
+  requireTestsAfterEdits,
+} from "../src/core/guard.js";
 
 function seq(n: number) {
   return { runId: "r", seq: n, ts: n };
@@ -58,4 +64,27 @@ test("read-then-edit passes the read gate", () => {
   ];
   assert.equal(requireReadBeforeEdit(events, { name: "edit", arguments: { path: "seen.ts" } }), null);
   assert.equal(auditReadBeforeEdit(events), null);
+});
+test("only test-like paths count as frozen acceptance files", () => {
+  assert.equal(isFrozenCandidate("test/math.test.cjs"), true);
+  assert.equal(isFrozenCandidate("tests/a.ts"), true);
+  assert.equal(isFrozenCandidate("acceptance/c1.ts"), true);
+  assert.equal(isFrozenCandidate("src/math.cjs"), false, "a source file must never be frozen");
+});
+
+test("a source path listed in frozenPaths does not block the edit", () => {
+  const sealed = {
+    requirement: "fix range",
+    criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }],
+    assumptions: [],
+    outOfScope: [],
+    seal: "x",
+    initialExpectation: "red" as const,
+    frozenPaths: ["src/range.cjs"],
+  };
+  const events: AgentEvent[] = [{ ...seq(1), type: "contract_recorded", contract: sealed }];
+  assert.equal(
+    requireFrozenAcceptancePaths(events, { name: "edit", arguments: { path: "src/range.cjs" } }),
+    null,
+  );
 });

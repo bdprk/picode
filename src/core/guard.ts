@@ -88,11 +88,17 @@ export const requireIntactContract: PreToolGuard = (events, intent) => {
 };
 
 /** Acceptance files stay frozen; changing one requires a revision event. */
+/** Only test-like paths are frozen: freezing a source file would block the task. */
+export function isFrozenCandidate(path: string): boolean {
+  const testDir = /(?:^|[\/])(?:test|tests|__tests__|acceptance|spec)[\/]/;
+  const testFile = /[._-](?:test|spec)\.[cm]?[jt]sx?$/i;
+  return testDir.test(path) || testFile.test(path);
+}
 export const requireFrozenAcceptancePaths: PreToolGuard = (events, intent) => {
   if (intent.name !== "edit" && intent.name !== "write") return null;
 
   const contract = latestContract(events) as SealedContract | null;
-  const frozen = contract?.frozenPaths ?? [];
+  const frozen = (contract?.frozenPaths ?? []).filter(isFrozenCandidate);
   if (frozen.length === 0) return null;
 
   const path = typeof intent.arguments["path"] === "string" ? intent.arguments["path"] : "";

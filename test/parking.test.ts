@@ -173,3 +173,29 @@ test("three review rejections park the run after the newest rejection", async ()
   assert.equal(calls, 3, "three review attempts, then park");
   assert.ok(h.log.all().some((event) => event.type === "run_parked"));
 });
+
+test("an untested edit is not treated as a stall", () => {
+  const events: AgentEvent[] = [
+    {
+      ...seq(1),
+      type: "contract_recorded",
+      contract: {
+        requirement: "x",
+        criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }],
+        assumptions: [],
+        outOfScope: [],
+        seal: "s",
+        initialExpectation: "red",
+        frozenPaths: [],
+      },
+    },
+    { ...seq(2), type: "baseline_checked", results: [{ id: "c1", check: "npm test", ok: false, output: "fail" }] },
+    { ...seq(3), type: "tool_started", toolCallId: "e1", name: "edit", input: { path: "src/a.ts" } },
+    { ...seq(4), type: "tool_completed", toolCallId: "e1", name: "edit", status: "success", output: "ok", durationMs: 1 },
+  ];
+  // Plenty of turns later, but no acceptance run since the edit.
+  for (let i = 5; i <= DEFAULT_PARK_POLICY.staleTurns + 10; i++) {
+    events.push({ ...seq(i), type: "tool_started", toolCallId: `t${i}`, name: "read", input: { path: "a.ts" } });
+  }
+  assert.equal(decideParking(events).park, false, "the edit has not been verified yet");
+});
