@@ -170,3 +170,18 @@ Acceptance: 1/1 passed
 Cache: 90.6% over 15 responses
 offloads: 2
 ```
+
+## Golden transcript: record once, replay offline (real provider)
+
+Date: 2026-12-09. Same rotation model and gateway as above.
+
+```
+record: complete, 1/1 acceptance, 13 iterations, 81.4% cache
+golden: goldens/realtask24.jsonl, 13 decisions, 4.7 KB
+replay: fresh repository, --replay, zero provider calls
+        complete, 1/1 acceptance, 13 iterations, same usage numbers
+```
+
+The replay proves the harness itself is deterministic for this task: the
+recorded decisions, applied to an identically seeded repository, reproduce the
+outcome. The example is checked in at docs/goldens/example-multiply.jsonl.

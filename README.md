@@ -70,7 +70,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 344 tests
+npm test                  # 352 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -86,6 +86,8 @@ npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 npm pack && npm install -g ./picode-0.1.0.tgz
 picode "<task>" --cwd <repo> --timeout-ms 600000   # streams tool calls and guard notes
 picode "<task>" --quiet                          # only the final handoff (30 min budget by default)
+picode "<task>" --record goldens/run.jsonl       # record every model decision
+picode "<task>" --replay goldens/run.jsonl       # replay offline; a miss is an error
 ```
 
 A failed run still prints the handoff: a budget timeout or an infrastructure
@@ -233,6 +235,19 @@ by provider latency and model output, not by this harness. The honest lever is
 cost per turn (cache) and turns per task (better first-attempt behaviour), and
 both are measured above.
 
+## Golden transcripts
+
+`--record <file>` stores every model decision under a hash of the assembled
+request; timestamps and durations are normalized in the key only, so what the
+model reads is unchanged. `--replay <file>` answers from the recording and
+raises `replay_miss` instead of calling a provider when the assembled context
+changed.
+
+A thirteen-turn real run recorded to a 4.7 KB golden; replaying it in a fresh
+repository reproduced the same `complete` outcome (1/1 acceptance, 13
+iterations) with zero provider calls. Example:
+[docs/goldens/example-multiply.jsonl](docs/goldens/example-multiply.jsonl).
+
 ## Repository map
 
 `core/repo-map.ts` extracts exports, imports, and top-level symbols with line
@@ -286,10 +301,14 @@ count.
 
 ## Status
 
-- 344 tests pass; `tsc --noEmit` clean.
+- 352 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help`; the installed binary
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).
+- With the 13-tool default the agent completed a real task (1/1 acceptance, 13
+  turns, 81.4% cache), recorded it to a 4.7 KB golden, and an offline
+  `--replay` of that golden in a fresh repository reproduced the same
+  outcome with zero provider calls.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
