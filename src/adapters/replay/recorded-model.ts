@@ -74,6 +74,10 @@ export class FileDecisionStore implements DecisionStore {
     return byKey;
   }
 
+  describe(): string {
+    return `${this.path} (${this.loaded?.size ?? 0} entries loaded)`;
+  }
+
   async get(key: string): Promise<ModelResult | null> {
     return (await this.load()).get(key) ?? null;
   }
@@ -90,6 +94,9 @@ export interface RecordedModelOptions {
 }
 
 export class RecordedModelPort implements ModelPort {
+  private dumped = false;
+  private dumpedKey = false;
+  private callIndex = 0;
   constructor(
     private readonly inner: ModelPort,
     private readonly store: DecisionStore,
@@ -97,12 +104,25 @@ export class RecordedModelPort implements ModelPort {
   ) {}
 
   async decide(context: AssembledContext, signal: AbortSignal): Promise<ModelResult> {
+    this.callIndex += 1;
+    // Optional diagnosis: write the first assembled request of each mode.
+    const dump = process.env["PICODE_REPLAY_DUMP"];
+    if (dump && !this.dumped) {
+      this.dumped = true;
+      const text = context.messages.map((message) => `--- ${message.role}\n${message.content}`).join("\n");
+      await writeFile(`${dump}.${this.options.mode}`, text, "utf8").catch(() => undefined);
+    }
     const key = decisionKey(context);
+    if (dump && !this.dumpedKey) {
+      this.dumpedKey = true;
+      await writeFile(`${dump}.key`, key, "utf8").catch(() => undefined);
+    }
+
     const hit = await this.store.get(key);
     if (hit) return hit;
     if (this.options.mode === "replay") {
       throw new Error(
-        "replay_miss: no recorded decision for this request. The assembled context changed; re-record the transcript.",
+        `replay_miss: no recorded decision for this request (${this.store.describe?.() ?? "unknown store"}). The assembled context changed; re-record the transcript. (call #${this.callIndex})`,
       );
     }
     const result = await this.inner.decide(context, signal);

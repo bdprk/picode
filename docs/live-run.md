@@ -189,3 +189,18 @@ outcome. The example is checked in at docs/goldens/example-multiply.jsonl.
 The same golden replayed through the **installed global binary** (`picode
 --replay`, the `dist/` build rather than the source), in another fresh
 repository: complete, 1/1 acceptance, 13 iterations, still no provider call.
+
+## Self-contained golden: three files, no environment
+
+```
+record:  complete, 1/1 acceptance, 8 iterations, 82.1% cache
+golden:  decisions 2.9 KB, tools 3.7 KB (with handler events), commands 9.0 KB
+replay:  fresh repo, no provider call, no tool execution, no shell
+         complete, 1/1 acceptance, 8 iterations
+```
+
+The tool entries carry the events their handlers appended (contract record,
+baseline, acceptance), so the log reconstructs identically on replay. The
+replay answers tools from the file, so it does not mutate the workspace: it
+proves the harness trajectory, which is what you want to compare across
+harness changes.

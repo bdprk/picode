@@ -84,6 +84,8 @@ export interface ModelResult {
 
 /** Recorded decisions keyed by the assembled request; used by the replay adapter. */
 export interface DecisionStore {
+  /** Human-readable location and size, used in replay_miss messages. */
+  describe?(): string;
   get(key: string): Promise<ModelResult | null>;
   put(key: string, result: ModelResult): Promise<void>;
 }

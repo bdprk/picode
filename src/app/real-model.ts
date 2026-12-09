@@ -254,7 +254,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     summarizer: new PiSummarizer(adapterOptions),
     model: withRecording(new PiModelPort(adapterOptions), config),
     modelInfo,
-    tool: withRecordedTools(router, config),
+    tool: withRecordedTools(router, config, log),
     policy,
     clock: Date.now,
     guards: defaultGuards(),
@@ -312,12 +312,25 @@ function withRecordedCommands(
   return inner;
 }
 
-function withRecordedTools(inner: import("../runtime/ports.js").ToolPort, config: RealModelConfig): import("../runtime/ports.js").ToolPort {
+function withRecordedTools(
+  inner: import("../runtime/ports.js").ToolPort,
+  config: RealModelConfig,
+  log: import("../runtime/ports.js").RunLog,
+): import("../runtime/ports.js").ToolPort {
+  const sideEffects = {
+    size: () => log.all().length,
+    since: (size: number) => log.all().slice(size),
+    appendRecorded: async (events: readonly import("../core/events.js").AgentEvent[]) => {
+      const all = log.all();
+      const runId = all[all.length - 1]?.runId ?? "session";
+      for (const event of events) await log.append({ ...event, runId } as never);
+    },
+  };
   if (config.replayFrom) {
-    return new RecordedToolPort(inner, new FileObservationStore(config.replayFrom + ".tools"), { mode: "replay" });
+    return new RecordedToolPort(inner, new FileObservationStore(config.replayFrom + ".tools"), { mode: "replay", sideEffects });
   }
   if (config.recordTo) {
-    return new RecordedToolPort(inner, new FileObservationStore(config.recordTo + ".tools"), { mode: "record" });
+    return new RecordedToolPort(inner, new FileObservationStore(config.recordTo + ".tools"), { mode: "record", sideEffects });
   }
   return inner;
 }

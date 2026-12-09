@@ -246,16 +246,27 @@ both are measured above.
 
 ## Golden transcripts
 
-`--record <file>` stores every model decision under a hash of the assembled
-request; timestamps and durations are normalized in the key only, so what the
-model reads is unchanged. `--replay <file>` answers from the recording and
-raises `replay_miss` instead of calling a provider when the assembled context
-changed.
+`--record <file>` writes three append-only JSONL files: model decisions
+(`<file>`), tool observations (`<file>.tools`) and command results
+(`<file>.commands`). Keys are the assembled request, the tool/command plus a
+stable argument encoding, and a per-occurrence counter; timestamps and
+durations are normalized in the hash only, so what the model reads is
+unchanged. A recorded tool entry also carries the events the handler
+appended (contract, ledger, acceptance); a replay re-appends them under the
+current run id.
 
-A thirteen-turn real run recorded to a 4.7 KB golden; replaying it in a fresh
-repository reproduced the same `complete` outcome (1/1 acceptance, 13
-iterations) with zero provider calls. Example:
-[docs/goldens/example-multiply.jsonl](docs/goldens/example-multiply.jsonl).
+`--replay <file>` answers every layer from the recording; a miss is an error
+at each layer, never a silent fallback to the provider or the environment.
+An eight-turn real run (complete, 1/1 acceptance, 8 iterations) replayed in a
+fresh repository with zero provider calls and zero tool execution.
+
+A replay reproduces the harness trajectory, not the mutations: the tools
+answer from the recording, so the replay workspace is not edited. That is the
+point — it makes `session.evaluate()` and the prompt construction
+comparable across harness changes.
+
+Example: [docs/goldens/example-multiply.jsonl](docs/goldens/example-multiply.jsonl)
+with its `.tools` and `.commands` companions.
 
 ## Repository map
 
