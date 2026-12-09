@@ -71,7 +71,8 @@ the prompt cache, so doing it mid-batch buys nothing and costs a full re-read.
 
 The first message contains only the sealed contract, the project map, and the
 skills index. Volatile state — task ledger, failure memory, persistent memory —
-is emitted immediately before the recent turns. A test asserts that two
+is emitted after the recent turns, at the very end of the request, so a
+per-turn change cannot invalidate the history before it. A test asserts that two
 assemblies differing only in ledger content produce an identical head.
 
 ## Consequences
