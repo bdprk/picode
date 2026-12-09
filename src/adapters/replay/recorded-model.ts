@@ -20,8 +20,16 @@ import { dirname } from "node:path";
 import type { AssembledContext } from "../../core/compaction/view.js";
 import type { DecisionStore, ModelPort, ModelResult } from "../../runtime/ports.js";
 
+/** Volatile text that differs between otherwise identical turns. */
+export function stableForHash(content: string): string {
+  return content
+    .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/g, "<timestamp>")
+    .replace(/\b\d+(?:\.\d+)?ms\b/g, "<ms>")
+    .replace(/\b\d{2}:\d{2}:\d{2}(?:\.\d+)?\b/g, "<time>");
+}
+
 export function decisionKey(context: AssembledContext): string {
-  const shape = context.messages.map((message) => [message.role, message.content]);
+  const shape = context.messages.map((message) => [message.role, stableForHash(message.content)]);
   return createHash("sha256").update(JSON.stringify(shape)).digest("hex");
 }
 

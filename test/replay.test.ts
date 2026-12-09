@@ -89,3 +89,12 @@ test("a replay miss is an error, not a silent network call", async () => {
   );
   await assert.rejects(() => replaying.prompt("different task"), /replay_miss/);
 });
+test("the decision key ignores timing noise but not real content", async () => {
+  const { decisionKey, stableForHash } = await import("../src/adapters/replay/recorded-model.js");
+  assert.equal(stableForHash("took 12.5ms at 2026-12-09T10:00:00Z"), stableForHash("took 99ms at 2026-12-09T11:22:33Z"));
+  const a = decisionKey({ messages: [{ role: "user", content: "test took 12ms" }] } as never);
+  const b = decisionKey({ messages: [{ role: "user", content: "test took 900ms" }] } as never);
+  const c = decisionKey({ messages: [{ role: "user", content: "fix multiply" }] } as never);
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+});
