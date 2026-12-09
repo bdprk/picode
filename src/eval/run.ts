@@ -36,7 +36,7 @@ import { ContractHandler, HistoryHandler, MemoryHandler, RepoMapHandler, SkillHa
 import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { composeSession } from "../runtime/session.js";
 import { ToolRouter } from "../runtime/tool-router.js";
-import { EVAL_TASKS, type EvalTask } from "./tasks.js";
+import { EVAL_TASKS, EXTRA_EVAL_TASKS, type EvalTask } from "./tasks.js";
 
 const SCRIPTED_MODEL: ModelInfo = {
   provider: "scripted",
@@ -172,7 +172,7 @@ async function main(): Promise<void> {
 
   console.log(`model: ${useReal ? "real provider" : "scripted"}\n`);
   const results: TaskResult[] = [];
-  for (const task of EVAL_TASKS) {
+  for (const task of [...EVAL_TASKS, ...EXTRA_EVAL_TASKS]) {
     const result = await runTask(task, useReal);
     results.push(result);
     console.log(`[${result.status.padEnd(8)}] ${result.id}`);

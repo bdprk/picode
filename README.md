@@ -6,7 +6,9 @@ a run ends with a handoff report instead of a question.
 
 Built on the pi ecosystem, but deliberately **only** on `@earendil-works/pi-ai`
 (model calls). The loop, the event log, and compaction belong to this project —
-see [docs/adr/0001-pi-integration.md](docs/adr/0001-pi-integration.md).
+see [docs/adr/0001-pi-integration.md](docs/adr/0001-pi-integration.md). The
+compaction design is recorded in
+[docs/adr/0002-recoverable-compaction.md](docs/adr/0002-recoverable-compaction.md).
 
 ## Core idea
 
@@ -62,9 +64,10 @@ npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
 npm run demo:repo         # same, inside a real git repo, with checkpoints
 npm run demo:pi           # full run through the real pi-ai adapter (faux provider, no key)
-npx tsx src/eval/run.ts   # eval baseline over 4 real tasks (scripted model)
+npx tsx src/eval/run.ts   # eval baseline over 6 real tasks (scripted model)
 npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /quit
+npm run verify            # typecheck + tests + the pi-adapter demo
 ```
 
 Real model (needs a provider key; without one the fake script is used):
@@ -122,13 +125,15 @@ observations, guard refusals, blocked completions, compactions, and offloads.
 `npx tsx src/eval/run.ts` prints them per task plus a baseline summary, so a
 harness change can be compared instead of guessed at.
 
-Current baseline (scripted model, 4 tasks):
+Current baseline (scripted model, 6 tasks):
 
 ```
-tasks=4 completed=3 compactions=1
+tasks=6 completed=5 compactions=1
 repeatedReads=0 repeatedErrors=0
 parked: blocked-then-park (5 iterations instead of hitting the cap)
 long-context-with-constraint: 27 events, 1 compaction, 0 repeated reads
+rename-export-across-files: 31 events, multi-file edit, 0 repeated reads
+fix-failing-node-test: 22 events, red then green on a real node --test
 ```
 
 ## Repository map
