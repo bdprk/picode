@@ -157,15 +157,24 @@ export class WorkspaceTools implements ToolPort {
       return fail(name, `cannot read ${resolved.relative}`, "E_NOT_FOUND");
     }
 
-    const at = current.indexOf(oldText);
+    // Line endings: a file written on Windows has CRLF, while the model usually
+    // sends LF. Try the exact match first, then retry with both sides normalised.
+    let base = current;
+    let needle = oldText;
+    let at = base.indexOf(needle);
+    if (at < 0) {
+      base = current.replace(/\r\n/g, "\n");
+      needle = oldText.replace(/\r\n/g, "\n");
+      at = base.indexOf(needle);
+    }
     if (at < 0) {
       return fail(name, `oldText not found in ${resolved.relative}`, "E_NO_MATCH");
     }
-    if (current.indexOf(oldText, at + 1) >= 0) {
+    if (base.indexOf(needle, at + 1) >= 0) {
       return fail(name, `oldText appears more than once in ${resolved.relative}; provide more context`, "E_AMBIGUOUS");
     }
 
-    const next = `${current.slice(0, at)}${newText}${current.slice(at + oldText.length)}`;
+    const next = `${base.slice(0, at)}${newText}${base.slice(at + needle.length)}`;
     await writeFile(resolved.absolute, next, "utf8");
     return ok(name, `edited ${resolved.relative}: replaced ${oldText.length} chars with ${newText.length}`);
   }

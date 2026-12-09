@@ -124,6 +124,10 @@ export interface RealModelConfig {
   maxIterations?: number;
   maxToolCalls?: number;
   timeoutMs?: number;
+  /** Force a smaller window (useful to exercise compaction against a real model). */
+  contextWindowOverride?: number;
+  /** Disable tool-output offload, so large reads really grow the context. */
+  offload?: boolean;
 }
 
 export interface RealModelSession {
@@ -193,8 +197,8 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
   const modelInfo: ModelInfo = {
     provider: chosen.provider,
     modelId: chosen.modelId,
-    contextWindow: model.contextWindow,
-    maxOutputTokens: model.maxTokens,
+    contextWindow: config.contextWindowOverride ?? model.contextWindow,
+    maxOutputTokens: Math.min(model.maxTokens, config.contextWindowOverride ? Math.floor(config.contextWindowOverride / 4) : model.maxTokens),
   };
 
   const policy = config.policy ?? DEFAULT_COMPACTION_POLICY;
@@ -247,6 +251,9 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     ...(config.maxToolCalls !== undefined ? { maxToolCalls: config.maxToolCalls } : {}),
     ...(config.timeoutMs !== undefined ? { timeoutMs: config.timeoutMs } : {}),
     ...(checkpointed ? { checkpoints } : {}),
+    ...(config.offload === false
+      ? { offloadPolicy: { offloadChars: Number.MAX_SAFE_INTEGER, keepChars: 1_200 } }
+      : {}),
     // A reviewer with its own context: it reads the diff, not the author's story.
     reviewer: new PiReviewer({
       root: config.cwd,

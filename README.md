@@ -59,7 +59,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 ```bash
 npm install
-npm test                  # 302 tests
+npm test                  # 303 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -189,7 +189,7 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Status
 
-- 302 tests pass; `tsc --noEmit` clean.
+- 303 tests pass; `tsc --noEmit` clean.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
@@ -199,7 +199,9 @@ reviewer is treated as an infrastructure fault: the run stops with
 - **Live runs are verified**: the agent has completed real coding tasks through
   a local OpenAI-compatible gateway (`magpie`) with real file edits, real
   acceptance execution, live reviewer approval, WIP + green checkpoints, and
-  measured prompt-cache hit rates of **66–96% (typically above 90%)**.
+  measured prompt-cache hit rates of **66–96% (typically above 90%)**. A live
+  run with a forced 40K window triggered a real compaction mid-task and still
+  completed with 1/1 acceptance (84.5% cache, 16 responses).
 - Cache hit rate on those live runs went from **57.6% → typically 90%+** after
   moving per-turn state out of the request prefix. The rule is structural:
   anything that changes every turn must come *after* the append-only history.

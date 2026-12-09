@@ -120,3 +120,16 @@ test("the workspace path checker is scoped to the root", () => {
   const checker = workspacePathChecker(join(tmpdir(), "work"));
   assert.equal(checker(join(tmpdir(), "other", "x")).ok, false);
 });
+
+test("edit matches a CRLF file when the model sends LF", async () => {
+  const { dir, port } = await tools();
+  await writeFile(join(dir, "win.cjs"), "line one\r\nline two\r\n", "utf8");
+
+  const result = await port.execute(
+    { name: "edit", arguments: { path: "win.cjs", oldText: "line one\nline two", newText: "line one\nline two changed" } },
+    signal,
+  );
+  assert.equal(result.ok, true);
+  const reread = await port.execute({ name: "read", arguments: { path: "win.cjs" } }, signal);
+  assert.ok(reread.output.includes("line two changed"));
+});

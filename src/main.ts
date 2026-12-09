@@ -20,6 +20,8 @@ interface Args {
   maxToolCalls?: number;
   timeoutMs?: number;
   maxIterations?: number;
+  contextWindow?: number;
+  offload: boolean;
 }
 
 export function parseArgs(argv: readonly string[]): Args {
@@ -28,6 +30,8 @@ export function parseArgs(argv: readonly string[]): Args {
   let maxToolCalls: number | undefined;
   let timeoutMs: number | undefined;
   let maxIterations: number | undefined;
+  let contextWindow: number | undefined;
+  let offload = true;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -42,6 +46,11 @@ export function parseArgs(argv: readonly string[]): Args {
     } else if (arg === "--max-iterations") {
       const value = Number(argv[++i]);
       if (Number.isFinite(value)) maxIterations = value;
+    } else if (arg === "--context-window") {
+      const value = Number(argv[++i]);
+      if (Number.isFinite(value)) contextWindow = value;
+    } else if (arg === "--no-offload") {
+      offload = false;
     } else if (arg !== undefined) {
       positional.push(arg);
     }
@@ -57,6 +66,8 @@ export function parseArgs(argv: readonly string[]): Args {
     ...(maxToolCalls !== undefined ? { maxToolCalls } : {}),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     ...(maxIterations !== undefined ? { maxIterations } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
+    offload,
   };
 }
 
@@ -83,6 +94,8 @@ async function main(): Promise<void> {
     ...(args.maxToolCalls !== undefined ? { maxToolCalls: args.maxToolCalls } : {}),
     ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
     ...(args.maxIterations !== undefined ? { maxIterations: args.maxIterations } : {}),
+    ...(args.contextWindow !== undefined ? { contextWindowOverride: args.contextWindow } : {}),
+    offload: args.offload,
   });
 
   const outcome = await session.prompt(args.prompt);
