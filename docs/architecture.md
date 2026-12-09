@@ -52,8 +52,7 @@ answer. Effects live behind ports; policies are functions.
 | `runtime/compaction-service.ts` | Effects for compaction: summarize, sidecar, append |
 | `runtime/context-builder.ts` | Assemble one turn's input |
 | `runtime/tool-router.ts` | Dispatch by name only |
-| `runtime/handlers.ts` | One handler per tool domain |
-| `runtime/handlers.ts (RepoMapHandler, TestPlanHandler)` | On-demand repository index and test plan |
+| `runtime/handlers.ts` | One handler per tool domain, including the repo map and test plan |
 | `runtime/loop.ts` | Orchestration: model → gates → tool → measure; budgets, retries, `run_failed` |
 | `core/cache-audit.ts` | Cache miss attribution (model switch / swap / TTL / new content) |
 | `core/parking.ts` | When an unattended run may stop trying |

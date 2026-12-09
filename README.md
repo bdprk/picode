@@ -200,6 +200,8 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 1. Run the real-model path with a provider key; record golden transcripts and a
    behavioural eval baseline on 5–10 real long tasks.
-2. Independent reviewer over diff + contract + user words only.
-3. Repo map (symbols/imports) and targeted test selection.
-4. Cache miss attribution (TTL vs swap vs model switch).
+2. Automatic rollback policy: detect a broken tree and restore the last green
+   checkpoint without waiting for an operator.
+3. Symbol-aware editing (replace by symbol, not by raw text) on top of the repo
+   map, and a tree-sitter extractor for accurate multi-language indexing.
+4. Multi-provider cost/latency comparison on the same eval corpus.
