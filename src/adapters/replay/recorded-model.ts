@@ -88,7 +88,6 @@ export interface RecordedModelOptions {
 }
 
 export class RecordedModelPort implements ModelPort {
-  private dumped = false;
   private dumpedKey = false;
   private callIndex = 0;
   constructor(
