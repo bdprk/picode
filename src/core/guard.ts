@@ -8,7 +8,6 @@ import { latestRunStartSeq, scopeToCurrentRun } from "./events.js";
 import { hasContract, latestContract, latestSealSeq } from "./acceptance.js";
 import { alreadySatisfiedAtBase, auditContract, redFirstEvidence, type SealedContract } from "./acceptance-integrity.js";
 import { checkCommand, checkToolName } from "./safety.js";
-import { decideParking, type ParkPolicy } from "./parking.js";
 import type { ToolIntent } from "./types.js";
 
 export interface GuardViolation {
@@ -166,10 +165,6 @@ export const requireTestsAfterEdits: Guard = (events) => {
 export function requireAcceptancePass(events: readonly AgentEvent[]): GuardViolation | null {
   const contract = latestContract(events);
   if (!contract) return null;
-
-  // A run that provably cannot proceed is allowed to stop. It parks as
-  // `partial` with a reason rather than spinning to the iteration cap.
-  if (decideParking(events).park) return null;
 
   // Integrity first: a tampered contract invalidates any green result.
   const audit = auditContract(events);

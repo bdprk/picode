@@ -132,6 +132,12 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
     }
 
     if (decision.kind === "respond") {
+      // Completion first, parking second. A run that reached green must not be
+      // parked for old failures it worked around: parking exists for a run that
+      // *cannot* prove itself, and proving it is tried here first.
+      const done = await tryComplete(options, decision, signal, clock);
+      if (done) return { status: "complete", result: decision.content, iterations: iteration, compactions };
+
       const parking = decideParking(options.log.all());
       if (parking.park) {
         await appendEvent(options, {
@@ -156,10 +162,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
           compactions,
         };
       }
-
-      const done = await tryComplete(options, decision, signal, clock);
-      if (!done) continue;
-      return { status: "complete", result: decision.content, iterations: iteration, compactions };
+      continue;
     }
 
     const refused = (options.preToolGuards ?? [])

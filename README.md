@@ -39,7 +39,9 @@ rebuilt from those, so compaction evicts cache instead of destroying memory.
    lists what is missing and why. Parking is explicit: every remaining subtask
    blocked, a failure retried past its allowance, repeated completion attempts
    blocked without acceptance, or many turns with no passing acceptance. A
-   parked run reports `partial` with the reason, never `complete`.
+   parked run reports `partial` with the reason, never `complete`. Completion
+   is tried *before* parking, so a run that does prove itself completes even
+   when the ledger still holds a blocked subtask or an old failure.
 6. **Anchors survive compaction.** The requirement, user constraints, and every
    acceptance check are collected from the log and verified after assembly; any
    that the summary dropped are forced back in.

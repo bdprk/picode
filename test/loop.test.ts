@@ -205,3 +205,36 @@ test("a run that never runs acceptance parks instead of spinning to the cap", as
   assert.equal(parked.length, 1);
   assert.equal(parked[0]?.reason, "no_progress");
 });
+
+test("a green acceptance wins over an old repeated failure", async () => {
+  // Seen for real: the task was completed and acceptance passed, but the run
+  // still parked failure_exhausted for a command retried three times earlier.
+  // Completion is tried first now; parking only applies to a run that cannot
+  // prove itself.
+  let npmCalls = 0;
+  const h = harness({
+    script: [
+      { kind: "tool", name: "bash", args: { command: "boo" } },
+      { kind: "tool", name: "bash", args: { command: "boo" } },
+      { kind: "tool", name: "bash", args: { command: "boo" } },
+      { kind: "tool", name: "contract_set", args: contract },
+      { kind: "tool", name: "acceptance_run", args: {} },
+      { kind: "respond", text: "done" },
+    ],
+    guards: [requireAcceptancePass],
+    preToolGuards: [],
+    runner: new ScriptedRunner((command) => {
+      if (command.includes("boo")) return { ok: false, exitCode: 1, output: "E_SAME: boom at a.ts:1" };
+      if (command.includes("npm test")) {
+        npmCalls += 1;
+        return npmCalls === 1 ? { ok: false, exitCode: 1, output: "fail" } : { ok: true, exitCode: 0 };
+      }
+      return { ok: true, exitCode: 0 };
+    }),
+    projectMap: undefined,
+  });
+
+  const outcome = await h.session.prompt("make it pass");
+  assert.equal(outcome.status, "complete");
+  assert.equal(h.log.all().filter((event) => event.type === "run_parked").length, 0);
+});

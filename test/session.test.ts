@@ -38,10 +38,11 @@ test("ledger snapshots accumulate in the log through the router", async () => {
   });
 
   const outcome = await h.session.prompt("ship it");
-  // s1 is done, s2 is blocked: every remaining subtask is provably stuck, so the
-  // run parks as partial instead of failing acceptance forever.
-  assert.equal(outcome.status, "partial");
-  assert.ok(h.log.all().some((event) => event.type === "run_parked"));
+  // s1 is done and s2 is blocked, but acceptance passed on the current code:
+  // a provable green wins over a park. (A blocked subtask only parks a run that
+  // cannot prove itself.)
+  assert.equal(outcome.status, "complete");
+  assert.equal(h.log.all().filter((event) => event.type === "run_parked").length, 0);
 
   const snapshots = h.log.all().filter((event) => event.type === "task_updated");
   assert.ok(snapshots.length >= 4);
