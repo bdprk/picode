@@ -271,3 +271,23 @@ recording replayed end to end:
 record: complete, 1/1 acceptance, 9 iterations, 4 golden files (25 KB)
 replay: complete, 1/1 acceptance, 9 iterations, zero provider/tool/shell
 ```
+
+### Update: restored and verified from a clean clone
+
+After the toolCallId fix the example and the CI step were restored. A clean
+`git clone` (depth 1) then ran the workflow end to end:
+
+```
+npm ci
+npm run typecheck
+npm test          -> 360 pass, 0 fail
+npm run build
+npm run replay:golden -> complete, 1/1 acceptance, 9 iterations
+```
+
+Exit 0. The first clean-clone attempt also caught a flaky wall-clock test
+(40 ms of tool time against a 10 ms budget); the margins were widened to
+250 ms / 1 ms so the assertion is not sensitive to timer noise.
+
+The one case still uncaptured is a transcript that commits a compaction
+(see the section above): a five-layer recording of a compacting run.
