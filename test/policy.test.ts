@@ -34,3 +34,13 @@ test("pins are bounded", () => {
   assert.equal(MAX_PINS, 5);
   assert.ok(PIN_TOKENS <= 2_000);
 });
+test("a small window shrinks the reserve instead of consuming the whole context", () => {
+  const small = allocateBudget({ contextWindow: 12_000, maxOutputTokens: 3_000 });
+  assert.ok(small.usableTokens > 0, "a forced 12K window must still have usable context");
+  assert.ok(small.usableTokens >= 5_000);
+  assert.ok(small.triggerAtTokens < small.usableTokens);
+
+  // Normal windows keep the configured reserve.
+  const normal = allocateBudget({ contextWindow: 200_000, maxOutputTokens: 8_000 });
+  assert.equal(normal.usableTokens, 200_000 - 8_000 - 16_384);
+});

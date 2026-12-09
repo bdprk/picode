@@ -58,10 +58,12 @@ export function allocateBudget(
   model: { contextWindow: number; maxOutputTokens: number },
   policy: CompactionPolicy = DEFAULT_COMPACTION_POLICY,
 ): BudgetAllocation {
-  const usableTokens = Math.max(
-    0,
-    model.contextWindow - model.maxOutputTokens - policy.reserveTokens,
-  );
+  // The reserve is a safety margin, not a fixed wall. On a small window (a
+  // forced 12K test window, a small local model) a fixed 16K reserve would
+  // consume the entire context and leave nothing to compact into. Cap it at a
+  // quarter of the window; on normal windows this changes nothing.
+  const reserve = Math.min(policy.reserveTokens, Math.floor(model.contextWindow * 0.25));
+  const usableTokens = Math.max(0, model.contextWindow - model.maxOutputTokens - reserve);
   const triggerAtTokens = Math.floor(usableTokens * policy.triggerRatio);
   const precomputeAtTokens = Math.floor(triggerAtTokens * (1 - policy.precomputeLeadRatio));
 

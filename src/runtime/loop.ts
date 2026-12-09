@@ -387,7 +387,10 @@ async function checkCompaction(
       await assertFits(options, budget);
       return true;
     }
-    throw new Error("context_budget: usable context exceeded and compaction produced nothing");
+    throw new Error(
+      `context_budget: this turn needs ${before} tokens but only ${budget.usableTokens} are usable, and there was nothing old enough to compact away. ` +
+        `Raise --context-window, or leave tool-output offload on so a large read becomes a pointer.`,
+    );
   }
 
   return false;
@@ -400,7 +403,8 @@ async function assertFits(options: RunOptions, budget: ReturnType<typeof allocat
   });
   if (after.estimate.tokens > budget.usableTokens) {
     throw new Error(
-      `context_budget: still ${after.estimate.tokens} tokens after compaction, usable is ${budget.usableTokens}`,
+      `context_budget: still ${after.estimate.tokens} tokens after compaction, usable is ${budget.usableTokens}. ` +
+        `Raise --context-window, or leave tool-output offload on.`,
     );
   }
 }
