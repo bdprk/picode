@@ -204,3 +204,7 @@ baseline, acceptance), so the log reconstructs identically on replay. The
 replay answers tools from the file, so it does not mutate the workspace: it
 proves the harness trajectory, which is what you want to compare across
 harness changes.
+
+The layered golden also replays through the **installed binary** (the shipped
+`docs/goldens/example-multiply.jsonl*`): complete, 1/1 acceptance, 8 iterations,
+exit 0, no provider, no tool execution, no shell.

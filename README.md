@@ -325,10 +325,12 @@ count.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help`; the installed binary
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).
-- With the 13-tool default the agent completed a real task (1/1 acceptance, 13
-  turns, 81.4% cache), recorded it to a 4.7 KB golden, and an offline
-  `--replay` of that golden in a fresh repository reproduced the same
-  outcome with zero provider calls.
+- With the 13-tool default the agent completed real tasks (1/1 acceptance at
+  13 turns and at 8 turns). The 8-turn run recorded a self-contained golden
+  (decisions, tool observations with handler events, command results); an
+  offline replay of it in a fresh repository completed the same 1/1 in 8 turns
+  with zero provider calls, zero tool execution, and no shell - through the
+  installed binary as well.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
