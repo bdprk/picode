@@ -88,6 +88,10 @@ picode "<task>" --cwd <repo> --timeout-ms 600000   # streams tool calls and guar
 picode "<task>" --quiet                          # only the final handoff (30 min budget by default)
 ```
 
+A failed run still prints the handoff: a budget timeout or an infrastructure
+fault leaves a report with the reason and the facts collected so far, not a
+bare error line.
+
 Real model (needs a provider key; without one the fake script is used):
 
 ```bash
