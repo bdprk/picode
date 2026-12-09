@@ -91,6 +91,7 @@ picode "<task>" --cwd <repo> --timeout-ms 600000   # streams tool calls and guar
 picode "<task>" --quiet                          # only the final handoff (30 min budget by default)
 picode "<task>" --record goldens/run.jsonl       # record every model decision
 picode "<task>" --replay goldens/run.jsonl       # replay offline; a miss is an error
+picode "/compact [focus]" --cwd <repo>           # fold the repo log into a checkpoint now and exit
 ```
 
 A failed run still prints the handoff: a budget timeout or an infrastructure

@@ -41,6 +41,7 @@ If a row has no test, it is a wish, not a guarantee.
 | Anchors (requirement, constraints, criteria) are re-injected when the view lost them | `core/compaction/retention.ts` | `retention.test.ts`, `assembler.test.ts` |
 | Raw conversation is replayed only for the current session; earlier runs contribute facts | `core/compaction/view.ts` `sessionPrefixOf` scoping | `assembler.test.ts`, `resume.test.ts` |
 | The reserve is capped at a quarter of the window, so a small window can still compact | `core/compaction/policy.ts` | `policy.test.ts` |
+| `/compact [focus]` on the shipped CLI folds the workspace log, not a demo script | `app/command.ts`, `main.ts`, `runtime/session.ts` | `command.test.ts`, `compaction.test.ts` |
 | Context assembly is memoized by log length | `runtime/context-builder.ts` | `context-builder-cache.test.ts`, `memory-cache.test.ts` |
 
 ## Stopping, recovery, and self-improvement

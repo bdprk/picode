@@ -14,11 +14,13 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { buildRealModelSession, hasRealModel, resolveModel } from "./app/real-model.js";
+import { parseManualCompact } from "./app/command.js";
 
 const USAGE = `picode - autonomous coding agent for long tasks
 
 Usage:
   picode "<task>" [options]
+  picode "/compact [focus]"   fold the workspace log into a checkpoint and exit
 
 Options:
   --cwd <dir>            repository to work in (default: current directory)
@@ -167,6 +169,23 @@ async function main(): Promise<void> {
     ...(args.contextWindow !== undefined ? { contextWindowOverride: args.contextWindow } : {}),
     offload: args.offload,
   });
+
+  // Manual `/compact [focus]`: no task turn, no run. The workspace log is
+  // folded into a checkpoint now, which is what a person does before handing
+  // the repo on or after a long unattended stretch. Exit code 1 only when
+  // summarisation itself failed; "nothing to compact" is a normal answer.
+  const manual = parseManualCompact(args.prompt);
+  if (manual) {
+    const result = await session.compact(manual.focus);
+    if (result.compacted) {
+      console.log(`compacted up to seq ${result.frozenUpTo}`);
+    } else {
+      const reason = session.compactionEmptyReason();
+      console.log(`nothing to compact${reason ? ` (${reason})` : ""}`);
+      if (reason.startsWith("every shard failed")) process.exitCode = 1;
+    }
+    return;
+  }
 
   if (!args.quiet) {
     session.onEvent((event) => {

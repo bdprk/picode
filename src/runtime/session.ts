@@ -155,6 +155,11 @@ export class AgentSession {
     }
   }
 
+  /** Why the last compaction produced nothing, when it did. */
+  compactionEmptyReason(): string {
+    return this.options.compaction.describeEmpty?.() ?? "";
+  }
+
   /** Record one provider usage sample so the cache ratio is measurable. */
   observeUsage(seq: number, usage: import("../core/types.js").Usage): void {
     this.usageTotals.inputTokens += usage.inputTokens ?? 0;
