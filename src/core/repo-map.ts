@@ -69,19 +69,27 @@ export function mapFile(path: string, source: string): FileMap {
     const exportFunction = /export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/.exec(line);
     const exportConst = /export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line);
     const exportClass = /export\s+class\s+([A-Za-z_$][\w$]*)/.exec(line);
-    const exportDefault = /export\s+default\s+([A-Za-z_$][\w$]*)/.exec(line);
+    // `export default function main()` / `export default class Svc` name the
+    // declaration; `export default identifier` names the binding. Check the
+    // declaration form first, or the keyword itself is captured as the name.
+    const exportDefaultNamed =
+      /export\s+default\s+(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)/.exec(line);
+    const exportDefaultIdent =
+      /export\s+default\s+([A-Za-z_$][\w$]*)\s*$/.exec(line);
     const cjsExport = /exports\.([A-Za-z_$][\w$]*)\s*=/.exec(line);
 
     const exportedName =
       exportFunction?.[1] ??
       exportConst?.[1] ??
       exportClass?.[1] ??
-      exportDefault?.[1] ??
+      exportDefaultNamed?.[1] ??
+      exportDefaultIdent?.[1] ??
       cjsExport?.[1];
     if (exportedName && !exports.includes(exportedName)) exports.push(exportedName);
 
     // Symbols are for navigation, so only top-level (column 0) declarations.
-    const isTopLevel = /^\s*(?:export\s+)?(?:async\s+)?(function|class|interface|type)\s+([A-Za-z_$][\w$]*)/.exec(line);
+    const isTopLevel =
+      /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(function|class|interface|type)\s+([A-Za-z_$][\w$]*)/.exec(line);
     if (isTopLevel) {
       const kind = isTopLevel[1] ?? "";
       const name = isTopLevel[2] ?? "";

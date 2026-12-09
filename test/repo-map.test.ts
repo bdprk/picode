@@ -130,3 +130,44 @@ test("renderRepoMap bounds the number of listed files", () => {
   const text = renderRepoMap(buildRepoMap(many), 2);
   assert.ok(text.includes("more files omitted"));
 });
+
+test("class, interface, type and default exports are all recognised", () => {
+  const file = mapFile(
+    "a.ts",
+    "export default function main() {}\nexport class Service {}\ninterface Opts { x: number }\ntype Alias = string;\n",
+  );
+  assert.ok(file.exports.includes("main"));
+  assert.ok(file.exports.includes("Service"));
+  assert.deepEqual(file.symbols.map((s) => `${s.name}:${s.kind}`), [
+    "main:function",
+    "Service:class",
+    "Opts:interface",
+    "Alias:type",
+  ]);
+});
+
+test("duplicate imports are collapsed and the count is bounded", () => {
+  const lines = Array.from({ length: 20 }, (_, i) => `import { x${i} } from "./m${i}.js";`);
+  lines.push('import { y } from "./m0.js";');
+  const file = mapFile("a.ts", lines.join("\n"));
+  assert.ok(file.imports.length <= 12);
+  assert.equal(new Set(file.imports).size, file.imports.length);
+});
+
+test("symbol lookup falls back to an export-only match", () => {
+  const map = buildRepoMap([mapFile("a.ts", "export const onlyExported = 1;\n")]);
+  const hits = findSymbol(map, "onlyExported");
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0]?.line, 0);
+  assert.equal(hits[0]?.kind, "export");
+});
+
+test("whoImports returns an empty list for an unknown module", () => {
+  const map = buildRepoMap([mapFile("a.ts", "export const a = 1;\n")]);
+  assert.deepEqual(whoImports(map, "./nothing.js"), []);
+});
+
+test("an empty repo renders a clear message", () => {
+  const text = renderRepoMap(buildRepoMap([]));
+  assert.ok(text.includes("no source files indexed"));
+});
