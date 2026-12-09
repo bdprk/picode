@@ -109,3 +109,24 @@ test("the map is bounded and sorted, so it is cache-stable", () => {
     "input order must not change the map",
   );
 });
+test("markdown files are not parsed as code", () => {
+  const file = mapFile("docs/notes.md", "export function fake() {}\n");
+  assert.deepEqual(file.exports, []);
+  assert.deepEqual(file.symbols, []);
+});
+
+test("a file without a doc comment has no summary", () => {
+  const file = mapFile("a.ts", "export const x = 1;\n");
+  assert.equal(file.summary, undefined);
+});
+
+test("a summary is not taken from an unrelated later comment", () => {
+  const file = mapFile("a.ts", "const x = 1;\n/** later comment */\nexport const y = 2;\n");
+  assert.equal(file.summary, undefined);
+});
+
+test("renderRepoMap bounds the number of listed files", () => {
+  const many = Array.from({ length: 5 }, (_, i) => mapFile(`f${i}.ts`, `export const v${i} = ${i};\n`));
+  const text = renderRepoMap(buildRepoMap(many), 2);
+  assert.ok(text.includes("more files omitted"));
+});
