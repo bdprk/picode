@@ -145,7 +145,7 @@ export class CompactionService implements CompactionPort {
         if (prefix) {
           this.ready = prefix;
           this.emptyReason = "";
-        } else {
+        } else if (!this.emptyReason) {
           this.emptyReason = "all shards produced no output";
         }
         return prefix;
@@ -190,7 +190,17 @@ export class CompactionService implements CompactionPort {
       }
     });
 
-    if (Object.values(statuses).every((status) => status === "failed")) return null;
+    if (Object.values(statuses).every((status) => status === "failed")) {
+      const thrown = results.find((result) => result.status === "rejected");
+      const why =
+        thrown && thrown.status === "rejected"
+          ? thrown.reason instanceof Error
+            ? thrown.reason.message
+            : String(thrown.reason)
+          : "";
+      this.emptyReason = why ? `every shard failed (${why})` : "all shards produced no output";
+      return null;
+    }
 
     const sidecarPath = await this.options.sidecar.write(
       frozen.map((event) => JSON.stringify(event)).join("\n"),

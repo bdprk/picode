@@ -300,9 +300,11 @@ complete, 1/1 acceptance, 9 iterations, no provider call.
   so the loop refused to send the request. That refusal used to say only
   "nothing old enough to compact away", which misdiagnosed this case (content
   was there; the summarisation yielded nothing). The service now records which
-  empty state it hit and the loop reports it, so the same refusal reads
-  `... produced nothing (all shards produced no output)`. The trigger works;
-  the summarisation of that oversized slice is what failed.
+  empty state it hit — an empty frozen slice, shards that returned no text, or
+  every shard failing with the first error — and the loop reports it, so the
+  same refusal reads e.g. `... produced nothing (all shards produced no
+  output)` instead of guessing. The trigger works; the summarisation of that
+  oversized slice is what failed.
 
 Seven real attempts now. A committed compaction has been observed once (34K window,
 three specs; frozenUpTo 15, tokensBefore 15672) but that recording predates the

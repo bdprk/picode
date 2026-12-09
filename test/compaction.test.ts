@@ -111,6 +111,22 @@ test("all shards failing leaves the service idle, no hollow summary", async () =
   const svc = service(log, ["intent_progress", "code_errors", "user_verbatim"]);
   assert.equal(await svc.compactNow({ reason: "manual" }), false);
   assert.equal(svc.activePrefix, null);
+  assert.equal(svc.describeEmpty(), "every shard failed (shard intent_progress failed)");
+});
+
+test("shards that return only whitespace are named as empty output, not failure", async () => {
+  const log = new InMemoryRunLog();
+  await seed(log, 1, 3);
+  const svc = new CompactionService({
+    runId: "r",
+    log,
+    budget,
+    policy: DEFAULT_COMPACTION_POLICY,
+    summarizer: { summarize: async () => "   " },
+    sidecar: new InMemorySidecarStore(),
+    clock: () => 1,
+  });
+  assert.equal(await svc.compactNow({ reason: "manual" }), false);
   assert.equal(svc.describeEmpty(), "all shards produced no output");
 });
 
