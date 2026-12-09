@@ -9,7 +9,7 @@
 import type { AgentEvent } from "../core/events.js";
 import { allocateBudget, DEFAULT_COMPACTION_POLICY, type CompactionPolicy } from "../core/compaction/policy.js";
 import type { Guard, PreToolGuard } from "../core/guard.js";
-import { decideParking } from "../core/parking.js";
+import { countReviewRejections, decideParking, ParkedError } from "../core/parking.js";
 import { DEFAULT_OFFLOAD_POLICY, offloadIndex, shouldOffload, type OffloadPolicy } from "../core/output-offload.js";
 import type { ReviewerPort } from "../core/review.js";
 import { TokenMeter } from "../core/token-meter.js";
@@ -263,6 +263,12 @@ async function tryComplete(
         ts: clock(),
         text: `[REVIEW] Changes requested: ${verdict.issues.join(" | ") || "unspecified issues"}`,
       });
+      // Judge exhaustion *after* a rejection, so the model's newest answer is
+      // always reviewed before the run gives up.
+      const rejections = countReviewRejections(options.log.all());
+      if (rejections >= 3) {
+        throw new ParkedError("review_exhausted", `${rejections} review rejections without approval`);
+      }
       return false;
     }
   }
@@ -355,6 +361,19 @@ export async function runAgent(options: RunOptions): Promise<RunOutcome> {
   try {
     return await runAgentBody(options);
   } catch (error) {
+    if (error instanceof ParkedError) {
+      const ts = (options.clock ?? Date.now)();
+      await options.log.append({ type: "run_parked", runId: options.runId, ts, reason: error.reason, detail: error.detail });
+      await options.log.append({
+        type: "run_completed",
+        runId: options.runId,
+        ts,
+        status: "partial",
+        result: error.message,
+      });
+      const compactions = options.log.all().filter((event) => event.type === "context_view_swapped").length;
+      return { status: "partial", result: error.message, iterations: options.maxIterations ?? 12, compactions };
+    }
     const message = error instanceof Error ? error.message : String(error);
     try {
       await options.log.append({

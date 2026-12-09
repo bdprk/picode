@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { DEFAULT_PARK_POLICY, decideParking, renderParking } from "../src/core/parking.js";
+import { countReviewRejections, DEFAULT_PARK_POLICY, decideParking, renderParking } from "../src/core/parking.js";
 import type { AgentEvent } from "../src/core/events.js";
 import { harness } from "./harness.js";
 import { ScriptedRunner } from "../src/adapters/fake/in-memory-ports.js";
@@ -118,22 +118,36 @@ test("a parked run reports partial and records the reason", async () => {
   const handoff = h.session.handoff();
   assert.ok(handoff.includes("Status: partial"));
 });
-test("repeated review rejections park the run", () => {
-  const events: AgentEvent[] = Array.from({ length: 3 }, (_, i) => ({
-    ...seq(i + 1),
-    type: "system_note",
-    text: `[REVIEW] Changes requested: the diff does not address the requirement (${i})`,
-  }));
-  const decision = decideParking(events);
-  assert.equal(decision.park, true);
-  assert.equal(decision.reason, "review_exhausted");
-});
-
-test("two review rejections are not enough to park", () => {
+test("review rejections are counted, not treated as a parking signal before a new attempt", () => {
   const events: AgentEvent[] = Array.from({ length: 2 }, (_, i) => ({
     ...seq(i + 1),
     type: "system_note",
     text: "[REVIEW] Changes requested: fix it",
   }));
+  assert.equal(countReviewRejections(events), 2);
+  // A new answer must still get reviewed; parking is decided after a rejection.
   assert.equal(decideParking(events).park, false);
+});
+
+test("three review rejections park the run after the newest rejection", async () => {
+  let calls = 0;
+  const h = harness({
+    script: [
+      { kind: "respond", text: "attempt 1" },
+      { kind: "respond", text: "attempt 2" },
+      { kind: "respond", text: "attempt 3" },
+      { kind: "respond", text: "attempt 4" },
+    ],
+    reviewer: {
+      async review() {
+        calls += 1;
+        return { approved: false, issues: ["not addressed"] };
+      },
+    },
+  });
+
+  const outcome = await h.session.prompt("do the thing");
+  assert.equal(outcome.status, "partial");
+  assert.equal(calls, 3, "three review attempts, then park");
+  assert.ok(h.log.all().some((event) => event.type === "run_parked"));
 });

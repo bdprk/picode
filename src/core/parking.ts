@@ -20,6 +20,17 @@ import { collectFailures } from "./failure-memory.js";
 
 export type ParkReason = "all_blocked" | "failure_exhausted" | "review_exhausted" | "no_progress";
 
+/** Thrown inside the loop when the reviewer has rejected too many attempts. */
+export class ParkedError extends Error {
+  constructor(
+    readonly reason: Exclude<ParkReason, "all_blocked" | "failure_exhausted" | "no_progress"> | ParkReason,
+    readonly detail: string,
+  ) {
+    super(`parked (${reason}): ${detail}`);
+    this.name = "ParkedError";
+  }
+}
+
 export interface ParkDecision {
   park: boolean;
   reason?: ParkReason;
@@ -79,19 +90,7 @@ export function decideParking(
     };
   }
 
-  // 3. The reviewer keeps rejecting: retrying the same completion cannot help.
-  const rejections = events.filter(
-    (event) => event.type === "system_note" && event.text.startsWith("[REVIEW]"),
-  );
-  if (rejections.length >= policy.reviewAttempts) {
-    return {
-      park: true,
-      reason: "review_exhausted",
-      detail: `${rejections.length} review rejections without approval`,
-    };
-  }
-
-  // 4. No progress: no acceptance pass in the last N turns.
+  // 3. No progress: no acceptance pass in the last N turns.
   const lastPass = findLastPassingAcceptance(events);
   const turnsSince = countTurnsAfter(events, lastPass);
   if (turnsSince >= policy.staleTurns) {
@@ -123,6 +122,11 @@ function countTurnsAfter(events: readonly AgentEvent[], seq: number): number {
     if (event.seq > seq && event.type === "tool_started") count += 1;
   }
   return count;
+}
+
+/** Count reviewer rejections so far. */
+export function countReviewRejections(events: readonly AgentEvent[]): number {
+  return events.filter((event) => event.type === "system_note" && event.text.startsWith("[REVIEW]")).length;
 }
 
 export function renderParking(decision: ParkDecision): string {
