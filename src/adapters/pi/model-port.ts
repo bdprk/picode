@@ -140,11 +140,17 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "edit",
-    description: "Replace one exact occurrence of oldText with newText in a workspace file.",
+    description:
+      "Replace one exact occurrence of oldText with newText. Or, when the block is a named function/export, pass symbol and newText and the whole block is replaced without quoting it.",
     parameters: {
       type: "object",
-      properties: { path: { type: "string" }, oldText: { type: "string" }, newText: { type: "string" } },
-      required: ["path", "oldText", "newText"],
+      properties: {
+        path: { type: "string" },
+        oldText: { type: "string" },
+        newText: { type: "string" },
+        symbol: { type: "string" },
+      },
+      required: ["path", "newText"],
     },
   },
   {

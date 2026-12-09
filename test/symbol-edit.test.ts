@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { locateSymbolBlock } from "../src/core/symbol-edit.js";
+import { WorkspaceTools } from "../src/adapters/fs/tools.js";
+import { NodeCommandRunner } from "../src/adapters/process/command-runner.js";
+import { checkCommand } from "../src/core/safety.js";
+
+test("locates an ES function block whole, including its final brace", () => {
+  const source = [
+    "const before = 1;",
+    "",
+    "export function multiply(a, b) {",
+    "  if (!a) { return 0; }",
+    "  return a * b;",
+    "}",
+    "",
+    "const after = 2;",
+  ].join("\n");
+  const block = locateSymbolBlock(source, "multiply");
+  assert.ok(block && block !== "ambiguous");
+  assert.equal(source.slice(block.start, block.end), [
+    "export function multiply(a, b) {",
+    "  if (!a) { return 0; }",
+    "  return a * b;",
+    "}",
+  ].join("\n"));
+});
+
+test("locates a CommonJS export assignment and its terminating semicolon", () => {
+  const source = [
+    "exports.multiply = function multiply(a, b) {",
+    "  return a * b;",
+    "};",
+    "",
+    "exports.add = function add(a, b) {",
+    "  return a + b;",
+    "};",
+  ].join("\n");
+  const block = locateSymbolBlock(source, "multiply");
+  assert.ok(block && block !== "ambiguous");
+  assert.equal(source.slice(block.start, block.end), [
+    "exports.multiply = function multiply(a, b) {",
+    "  return a * b;",
+    "};",
+  ].join("\n"));
+
+  const add = locateSymbolBlock(source, "add");
+  assert.ok(add && add !== "ambiguous");
+  assert.equal(add.start > block.start, true, "the second symbol starts after the first");
+});
+
+test("locates an arrow one-liner to its semicolon", () => {
+  const source = "const double = (n) => n * 2;\nconst other = 3;\n";
+  const block = locateSymbolBlock(source, "double");
+  assert.ok(block && block !== "ambiguous");
+  assert.equal(source.slice(block.start, block.end), "const double = (n) => n * 2;");
+});
+
+test("braces inside strings and comments do not end the block early", () => {
+  const source = [
+    "function describe() {",
+    '  return "a } brace in text";',
+    "  // a } in a comment",
+    "  /* } in a block comment */",
+    "}",
+  ].join("\n");
+  const block = locateSymbolBlock(source, "describe");
+  assert.ok(block && block !== "ambiguous");
+  assert.equal(source.slice(block.start, block.end).endsWith("}"), true);
+  assert.equal(source.slice(block.start, block.end).includes('return "a } brace in text";'), true);
+});
+
+test("two definitions of the same name are ambiguous, not guessed", () => {
+  const source = "function pick() { return 1; }\nexport function pick() { return 2; }\n";
+  assert.equal(locateSymbolBlock(source, "pick"), "ambiguous");
+});
+
+test("an absent symbol is null", () => {
+  assert.equal(locateSymbolBlock("function one() {}\n", "two"), null);
+});
+
+test("the edit tool replaces a block by symbol alone", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "symbol-edit-"));
+  const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
+  const signal = new AbortController().signal;
+  await tools.execute({ name: "write", arguments: { path: "src/math.cjs", content: "exports.multiply = function multiply(a, b) {\n  return a + b;\n};\n" } }, signal);
+  const result = await tools.execute(
+    {
+      name: "edit",
+      arguments: {
+        path: "src/math.cjs",
+        symbol: "multiply",
+        newText: "exports.multiply = function multiply(a, b) {\n  return a * b;\n};",
+      },
+    },
+    signal,
+  );
+  assert.equal(result.ok, true, result.output);
+  const reread = await tools.execute({ name: "read", arguments: { path: "src/math.cjs" } }, signal);
+  assert.equal(reread.output, "exports.multiply = function multiply(a, b) {\n  return a * b;\n};\n");
+
+});
+
+test("editing an absent symbol is a reported miss, not a throw", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "symbol-edit-"));
+  const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
+  const signal = new AbortController().signal;
+  await tools.execute({ name: "write", arguments: { path: "a.ts", content: "export const one = 1;\n" } }, signal);
+  const result = await tools.execute(
+    { name: "edit", arguments: { path: "a.ts", symbol: "two", newText: "export const two = 2;" } },
+    signal,
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.errorCode, "E_NO_MATCH");
+});

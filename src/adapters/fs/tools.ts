@@ -9,6 +9,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Observation, ToolIntent } from "../../core/types.js";
+import { locateSymbolBlock } from "../../core/symbol-edit.js";
 import type { CommandRunner, ToolPort } from "../../runtime/ports.js";
 
 export interface WorkspaceToolsOptions {
@@ -80,6 +81,7 @@ export class WorkspaceTools implements ToolPort {
           rawPath,
           String(intent.arguments["oldText"] ?? intent.arguments["old"] ?? ""),
           String(intent.arguments["newText"] ?? intent.arguments["new"] ?? ""),
+          String(intent.arguments["symbol"] ?? ""),
         );
       case "ls":
         return this.list(intent.name, rawPath);
@@ -145,8 +147,14 @@ export class WorkspaceTools implements ToolPort {
     return ok(name, `wrote ${content.length} chars to ${resolved.relative}`);
   }
 
-  private async edit(name: string, path: string, oldText: string, newText: string): Promise<Observation> {
-    if (!oldText) return fail(name, "edit requires oldText", "E_ARGS");
+  private async edit(
+    name: string,
+    path: string,
+    oldText: string,
+    newText: string,
+    symbol = "",
+  ): Promise<Observation> {
+    if (!oldText && !symbol) return fail(name, "edit requires oldText or symbol", "E_ARGS");
     const resolved = this.resolveInside(path);
     if (!resolved.ok) return fail(name, resolved.reason, "E_PATH");
 
@@ -155,6 +163,21 @@ export class WorkspaceTools implements ToolPort {
       current = await readFile(resolved.absolute, "utf8");
     } catch {
       return fail(name, `cannot read ${resolved.relative}`, "E_NOT_FOUND");
+    }
+
+    // Symbol-aware edit: the block is located in the source, so the model does
+    // not have to reproduce its indentation or its exact outgoing text.
+    if (!oldText && symbol) {
+      const located = locateSymbolBlock(current, symbol);
+      if (located === "ambiguous") {
+        return fail(name, `symbol ${symbol} appears more than once in ${resolved.relative}`, "E_AMBIGUOUS");
+      }
+      if (!located) {
+        return fail(name, `symbol ${symbol} not found in ${resolved.relative}`, "E_NO_MATCH");
+      }
+      const next = `${current.slice(0, located.start)}${newText}${current.slice(located.end)}`;
+      await writeFile(resolved.absolute, next, "utf8");
+      return ok(name, `edited ${resolved.relative}: replaced block of ${symbol} (${located.end - located.start} chars)`);
     }
 
     // Line endings: a file written on Windows has CRLF, while the model usually
