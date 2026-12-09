@@ -184,14 +184,17 @@ A re-run of individual tasks after the fresh-run, parking, and session-scoping
 fixes (same model, same gateway):
 
 ```
-fix-exports-typo     partial 15 iters   (parks no_progress; was 31 iters of spin)
-blocked-then-park    partial 40 iters   (task is solvable; this model flails)
-real task, fresh repo                 complete 1/1,  9 iters, 94.8% cache
-same task, repo with four earlier runs complete 1/1, 17 iters, 89.0% cache
+fix-exports-typo              partial 15 iters  (parks no_progress; was 31 iters of spin)
+long-context-with-constraint  complete 16 iters  (was partial at the 40-iteration cap)
+blocked-then-park             partial 40 iters   (task is solvable; this model flails)
+real task, fresh repo                    complete 1/1,  9 iters, 94.8% cache
+same task, repo with four earlier runs   complete 1/1, 17 iters, 89.0% cache
 ```
 
-The second row is the one that used to end at the cap with 22 blocked
-completions; it now stops with a recorded reason.
+The first two rows used to end at the cap: 22 blocked completions on one, 11
+red-first refusals on the other. They now stop with a recorded reason or finish.
+One re-run per task; this fast model varies between runs, so read the direction,
+not the exact count.
 
 ## Self-evolution (lessons across runs)
 
