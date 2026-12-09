@@ -58,7 +58,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 ```bash
 npm install
-npm test                  # 276 tests
+npm test                  # 277 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -169,7 +169,7 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Status
 
-- 276 tests pass; `tsc --noEmit` clean.
+- 277 tests pass; `tsc --noEmit` clean.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream

@@ -18,7 +18,7 @@ import type { ReviewerPort } from "../core/review.js";
 import { TokenMeter } from "../core/token-meter.js";
 import type { AgentEvent } from "../core/events.js";
 import type { Task } from "../core/types.js";
-import { CompactionService } from "./compaction-service.js";
+import { CompactionService, prefixFromLog } from "./compaction-service.js";
 import { ContextBuilder } from "./context-builder.js";
 import { runAgent, type RunOutcome } from "./loop.js";
 import type { Clock, CompactionPort, ModelInfo, ModelPort, RunLog, SessionPorts, SidecarStore, ToolPort } from "./ports.js";
@@ -195,6 +195,9 @@ export function composeSession(
     summarizer: ports.summarizer,
     sidecar: ports.sidecar,
     clock,
+    // Resume from the last committed checkpoint instead of re-summarizing the
+    // whole log after a restart.
+    initialPrefix: prefixFromLog(ports.log.all()),
   });
 
   // Skills metadata must be present on the very first turn, so callers should

@@ -29,6 +29,8 @@ export interface CompactionServiceOptions {
   sidecar: SidecarStore;
   clock?: Clock;
   shardTimeoutMs?: number;
+  /** A checkpoint replayed from a previous process, so a restart resumes. */
+  initialPrefix?: CompactedPrefix | null;
 }
 
 export class CompactionService implements CompactionPort {
@@ -43,6 +45,7 @@ export class CompactionService implements CompactionPort {
   constructor(private readonly options: CompactionServiceOptions) {
     this.clock = options.clock ?? Date.now;
     this.shardTimeoutMs = options.shardTimeoutMs ?? 30_000;
+    this.committed = options.initialPrefix ?? null;
   }
 
   get activePrefix(): CompactedPrefix | null {
