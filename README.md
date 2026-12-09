@@ -70,7 +70,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 329 tests
+npm test                  # 342 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -228,6 +228,13 @@ changes, so a prefix block would invalidate the cache on every edit. Query it by
 symbol name or path fragment. On this repo it indexes 91 files and resolves
 reverse imports.
 
+Editing is also symbol-aware: `edit {path, symbol, newText}` locates the named
+block from the source itself (function, export, `const NAME =`,
+`exports.NAME =`) and replaces it whole, so the model does not have to
+reproduce indentation or the exact outgoing text. Two definitions of one name
+are ambiguous and refused, never guessed. Verified with a real provider: a
+single `symbol=multiply` edit fixed the block in six turns with 1/1 acceptance.
+
 ## Independent review
 
 `core/review-prompt.ts` + `adapters/pi/reviewer.ts`. The reviewer gets a fresh
@@ -263,7 +270,7 @@ count.
 
 ## Status
 
-- 329 tests pass; `tsc --noEmit` clean.
+- 342 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help`; the installed binary
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).

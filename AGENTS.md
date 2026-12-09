@@ -71,6 +71,7 @@ npx tsx src/eval/run.ts --json   # eval baseline, machine-readable
 - A new tool → `runtime/handlers.ts` + `MODEL_TOOLS` in `adapters/pi/model-port.ts`.
 - A provider → `adapters/pi/` behind `runtime/ports.ts`.
 - A gate → `core/guard.ts` (pre-tool vs completion).
+- Edit matching (exact, whitespace-tolerant, symbol block) → `adapters/fs/tools.ts` + `core/symbol-edit.ts`.
 - A new eval task → `src/eval/tasks.ts`.
 
 ## Do not

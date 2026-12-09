@@ -42,6 +42,7 @@ answer. Effects live behind ports; policies are functions.
 | `core/metrics.ts` | Degradation counters from the log |
 | `core/cache-audit.ts` | Miss attribution: model switch, swap, TTL, new content |
 | `core/repo-map.ts` | Symbol/import index extraction (pure) |
+| `core/symbol-edit.ts` | Locate a named function/export block for a whole-block edit |
 | `core/test-selection.ts` | Targeted tests from the import graph |
 | `core/task-ledger.ts` | Subtask model + projection from events |
 | `core/guard.ts` | Pre-tool refusals and completion gates |
