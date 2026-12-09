@@ -58,7 +58,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 ```bash
 npm install
-npm test                  # 289 tests
+npm test                  # 292 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -66,7 +66,7 @@ npm run demo:repo         # same, inside a real git repo, with checkpoints
 npm run demo:pi           # full run through the real pi-ai adapter (faux provider, no key)
 npx tsx src/eval/run.ts   # eval baseline over 6 real tasks (scripted model)
 npx tsx src/eval/run.ts --real   # same tasks against a real provider
-npm run cli               # <text> | /compact | /status | /eval | /handoff | /quit
+npm run cli               # <text> | /compact | /status | /eval | /handoff | /rollback | /quit
 npm run verify            # typecheck + tests + the pi-adapter demo
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 ```
@@ -169,7 +169,7 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Status
 
-- 289 tests pass; `tsc --noEmit` clean.
+- 292 tests pass; `tsc --noEmit` clean.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream

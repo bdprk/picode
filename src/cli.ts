@@ -73,11 +73,16 @@ async function main(): Promise<void> {
       console.log(session.handoff());
       return true;
     }
+    if (line === "/rollback") {
+      const restored = await session.rollback();
+      console.log(restored ? "restored the last green checkpoint" : "no green checkpoint to restore");
+      return true;
+    }
     console.log(await session.prompt(line));
     return true;
   };
 
-  console.log("commands: <text> | /compact [focus] | /status | /eval | /handoff | /quit");
+  console.log("commands: <text> | /compact [focus] | /status | /eval | /handoff | /rollback | /quit");
 
   if (!process.stdin.isTTY) {
     const chunks: Buffer[] = [];

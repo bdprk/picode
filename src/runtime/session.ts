@@ -138,6 +138,12 @@ export class AgentSession {
     return { ...this.usageTotals };
   }
 
+  /** Restore the last green checkpoint. Returns false when none exists. */
+  async rollback(): Promise<boolean> {
+    if (this.busy) throw new Error("session_busy: cannot roll back while a run is executing");
+    return this.options.checkpoints?.rollbackToGreen() ?? false;
+  }
+
   /** Cache hit rate plus the cause of every miss that occurred. */
   cacheAudit(): CacheAudit {
     const swapSeqs: number[] = [];
