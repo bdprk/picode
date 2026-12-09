@@ -168,6 +168,19 @@ export class WorkspaceTools implements ToolPort {
       at = base.indexOf(needle);
     }
     if (at < 0) {
+      // The model often reproduces a block with the wrong indentation depth or
+      // trailing spaces. Match line-by-line on trimmed text, but only when the
+      // range is unique; then replace the original lines exactly.
+      const fuzzy = locateByLines(base, needle);
+      if (fuzzy === "ambiguous") {
+        return fail(name, `oldText appears more than once in ${resolved.relative}; provide more context`, "E_AMBIGUOUS");
+      }
+      if (fuzzy) {
+        at = fuzzy.start;
+        needle = base.slice(fuzzy.start, fuzzy.end);
+      }
+    }
+    if (at < 0) {
       return fail(name, `oldText not found in ${resolved.relative}`, "E_NO_MATCH");
     }
     if (base.indexOf(needle, at + 1) >= 0) {
@@ -251,4 +264,42 @@ export class WorkspaceTools implements ToolPort {
       return fail(name, `cannot list ${resolved.relative}`, "E_NOT_FOUND");
     }
   }
+}
+/**
+ * Locate a block by line content, ignoring indentation and surrounding
+ * whitespace on each line. Returns the byte range to replace, "ambiguous" when
+ * more than one range matches, or null when there is no match.
+ */
+function locateByLines(base: string, needle: string): { start: number; end: number } | "ambiguous" | null {
+  const baseLines = base.split("\n");
+  const wanted = needle
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line, index, all) => !(line === "" && index === all.length - 1));
+  if (wanted.length === 0) return null;
+
+  const lineStarts: number[] = [];
+  let offset = 0;
+  for (const line of baseLines) {
+    lineStarts.push(offset);
+    offset += line.length + 1;
+  }
+
+  const hits: Array<{ start: number; end: number }> = [];
+  for (let i = 0; i + wanted.length <= baseLines.length; i++) {
+    let match = true;
+    for (let j = 0; j < wanted.length; j++) {
+      if (baseLines[i + j]!.trim() !== wanted[j]) {
+        match = false;
+        break;
+      }
+    }
+    if (!match) continue;
+    const last = i + wanted.length - 1;
+    hits.push({ start: lineStarts[i]!, end: lineStarts[last]! + baseLines[last]!.length });
+  }
+
+  if (hits.length === 0) return null;
+  if (hits.length > 1) return "ambiguous";
+  return hits[0]!;
 }

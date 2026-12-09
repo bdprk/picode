@@ -133,3 +133,32 @@ test("edit matches a CRLF file when the model sends LF", async () => {
   const reread = await port.execute({ name: "read", arguments: { path: "win.cjs" } }, signal);
   assert.ok(reread.output.includes("line two changed"));
 });
+
+test("an edit with the wrong indentation still matches, replacing the original block", async () => {
+  const { port } = await tools();
+  const source = "function f() {\n    return 1;\n}\n";
+  await port.execute({ name: "write", arguments: { path: "a.ts", content: source } }, signal);
+  // The model reproduced the block flat while the file uses four spaces.
+  const result = await port.execute(
+    {
+      name: "edit",
+      arguments: { path: "a.ts", oldText: "function f() {\nreturn 1;\n}", newText: "function f() {\n    return 2;\n}" },
+    },
+    signal,
+  );
+  assert.equal(result.ok, true, result.output);
+  const reread = await port.execute({ name: "read", arguments: { path: "a.ts" } }, signal);
+  assert.equal(reread.output, "function f() {\n    return 2;\n}\n");
+});
+
+test("a whitespace-tolerant match that is not unique is refused", async () => {
+  const { port } = await tools();
+  const source = "if (a) {\n  x();\n}\nif (b) {\n  x();\n}\n";
+  await port.execute({ name: "write", arguments: { path: "b.ts", content: source } }, signal);
+  const result = await port.execute(
+    { name: "edit", arguments: { path: "b.ts", oldText: "x();\n", newText: "y();\n" } },
+    signal,
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.errorCode, "E_AMBIGUOUS");
+});
