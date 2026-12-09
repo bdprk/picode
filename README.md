@@ -250,6 +250,7 @@ both are measured above.
 `--record <file>` writes five append-only JSONL files: model decisions
 (`<file>`), tool observations (`<file>.tools`), command results
 (`<file>.commands`), summariser outputs (`<file>.summaries`) and review verdicts (`<file>.reviews`).
+Keys are the assembled request, the tool/command plus a
 stable argument encoding, and a per-occurrence counter; timestamps and
 durations are normalized in the hash only, so what the model reads is
 unchanged. A recorded tool entry also carries the events the handler
