@@ -47,6 +47,9 @@ answer. Effects live behind ports; policies are functions.
 | `core/guard.ts` | Pre-tool refusals and completion gates |
 | `core/safety.ts` | Tool allowlist, destructive-command denylist |
 | `core/handoff.ts` | Final report |
+| `core/lessons.ts` | Repo-scoped patterns/pitfalls derived from completed runs |
+| `core/review-prompt.ts` | Independent reviewer material and verdict parsing |
+| `core/output-offload.ts` | Large tool bodies to the sidecar, head/tail inline |
 | `core/eval.ts` | Behavioural trace checks |
 | `runtime/ports.ts` | Every boundary interface, in one file |
 | `runtime/compaction-service.ts` | Effects for compaction: summarize, sidecar, append |
@@ -54,12 +57,6 @@ answer. Effects live behind ports; policies are functions.
 | `runtime/tool-router.ts` | Dispatch by name only |
 | `runtime/handlers.ts` | One handler per tool domain, including the repo map and test plan |
 | `runtime/loop.ts` | Orchestration: model → gates → tool → measure; budgets, retries, `run_failed` |
-| `core/cache-audit.ts` | Cache miss attribution (model switch / swap / TTL / new content) |
-| `core/parking.ts` | When an unattended run may stop trying |
-| `core/metrics.ts` | Degradation counters from the log |
-| `core/repo-map.ts` | Symbol and import index, queried on demand |
-| `core/test-selection.ts` | Targeted tests from the import graph |
-| `core/expect.ts` | Interpreted acceptance expectations |
 | `runtime/session.ts` | Multi-prompt conversation over one log |
 | `app/compose.ts` | Wiring: real fs + real process, or in-memory for tests |
 
