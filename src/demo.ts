@@ -25,7 +25,7 @@ const policy: CompactionPolicy = {
 };
 
 const spec = Array.from(
-  { length: 60 },
+  { length: 150 },
   (_, i) => `第 ${i + 1} 条：长文档是上下文的主要来源，压缩必须保证原始事件仍可回查。`,
 ).join("\n");
 
@@ -50,7 +50,15 @@ const script: ScriptStep[] = [
 
 async function main(): Promise<void> {
   const cwd = mkdtempSync(join(tmpdir(), "pi-compaction-"));
-  const { session, log } = await buildAutonomousSession({ cwd, modelInfo: model, policy, script });
+  const { session, log } = await buildAutonomousSession({
+    cwd,
+    modelInfo: model,
+    policy,
+    script,
+    // Keep the long read inline so this demo exercises the compaction path;
+    // offload is demonstrated by the unit tests and the other demos.
+    offloadPolicy: { offloadChars: Number.MAX_SAFE_INTEGER, keepChars: 1_200 },
+  });
 
   const outcome = await session.prompt("阅读规范并记一条笔记");
   console.log("outcome:", outcome);

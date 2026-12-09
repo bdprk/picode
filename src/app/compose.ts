@@ -57,6 +57,8 @@ export interface SessionConfig {
   maxIterations?: number;
   /** Override the inner tool port (tests use fakes). */
   tool?: ToolPort;
+  /** Set a huge threshold to demonstrate compaction instead of offload. */
+  offloadPolicy?: import("../core/output-offload.js").OffloadPolicy;
 }
 
 export interface Assembled {
@@ -98,6 +100,7 @@ export async function buildAutonomousSession(config: SessionConfig): Promise<Ass
     modelInfo: config.modelInfo,
     tool: router,
     policy,
+    ...(config.offloadPolicy ? { offloadPolicy: config.offloadPolicy } : {}),
     clock: Date.now,
   };
 
