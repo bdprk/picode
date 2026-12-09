@@ -111,3 +111,23 @@ test("manual compaction still never splits a tool call", () => {
   });
   assert.equal(decision.commit, false);
 });
+test("growth due commits at a closed tool batch, without a subtask boundary", () => {
+  const decision = decideCommit({
+    phase: { openToolCall: false, justCompletedSubtask: false, runFinished: false },
+    tokens: 90_000,
+    usableTokens: 1_000_000,
+    growthDue: true,
+  });
+  assert.equal(decision.commit, true);
+  if (decision.commit) assert.equal(decision.reason, "growth");
+});
+
+test("growth due never splits an open tool call", () => {
+  const decision = decideCommit({
+    phase: { openToolCall: true, justCompletedSubtask: false, runFinished: false },
+    tokens: 90_000,
+    usableTokens: 1_000_000,
+    growthDue: true,
+  });
+  assert.equal(decision.commit, false);
+});

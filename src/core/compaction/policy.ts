@@ -13,6 +13,12 @@ export interface CompactionPolicy {
   keepRecentTokens: number;
   /** Headroom held back from the model's context window. */
   reserveTokens: number;
+  /**
+   * Compact after this much growth since the last checkpoint, even if the
+   * window is far from full. On a 1M-token window a pure ratio trigger waits
+   * too long, and each fold then becomes huge and expensive.
+   */
+  growthStepTokens: number;
   /** Multiplier applied to every estimate. */
   safetyFactor: number;
 }
@@ -24,6 +30,7 @@ export const DEFAULT_COMPACTION_POLICY: CompactionPolicy = {
   topVerbatimCap: 50_000,
   keepRecentTokens: 20_000,
   reserveTokens: 16_384,
+  growthStepTokens: 60_000,
   safetyFactor: 1.1,
 };
 

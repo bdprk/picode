@@ -36,6 +36,8 @@ export class CompactionService implements CompactionPort {
   private precompute: Promise<CompactedPrefix | null> | null = null;
   private ready: CompactedPrefix | null = null;
   private readonly clock: Clock;
+  /** Context size right after the last swap; growth is measured from here. */
+  private postSwapTokens = 0;
   private readonly shardTimeoutMs: number;
 
   constructor(private readonly options: CompactionServiceOptions) {
@@ -57,10 +59,15 @@ export class CompactionService implements CompactionPort {
     // Precomputing is always allowed; *committing* waits for a phase boundary so
     // a swap does not throw away a prefix cache that is still earning.
     const phase = detectPhase(this.options.log.all());
+    const growthBaseline = this.postSwapTokens > 0 ? this.postSwapTokens : (this.committed?.tokensBefore ?? 0);
+    const growthDue =
+      this.committed !== null && tokens - growthBaseline >= this.options.policy.growthStepTokens;
+
     const commitDecision = decideCommit({
       phase,
       tokens,
       usableTokens: this.options.budget.usableTokens,
+      growthDue,
     });
 
     if (!commitDecision.commit) {
@@ -71,7 +78,9 @@ export class CompactionService implements CompactionPort {
       return false;
     }
 
-    const intent = decideCompaction({ tokens, phase: this.status }, this.options.budget);
+    // Growth since the last checkpoint: on a large window this fires long
+    // before the ratio threshold, keeping each fold small.
+    const intent = decideCompaction({ tokens, phase: this.status, growthDue }, this.options.budget);
     switch (intent.action) {
       case "precompute":
         // Fire and forget: the main loop must not wait for a summary it does
@@ -92,6 +101,10 @@ export class CompactionService implements CompactionPort {
       case "none":
         return false;
     }
+  }
+
+  notePostSwapTokens(tokens: number): void {
+    this.postSwapTokens = tokens;
   }
 
   async compactNow(

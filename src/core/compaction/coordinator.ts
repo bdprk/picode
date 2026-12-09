@@ -25,10 +25,12 @@ export type CompactionIntent =
 export interface CompactionSignals {
   tokens: number;
   phase: CompactionPhase;
+  /** Growth since the last checkpoint exceeded the growth step. */
+  growthDue?: boolean;
 }
 
 export function decideCompaction(input: CompactionSignals, budget: BudgetAllocation): CompactionIntent {
-  const overTrigger = input.tokens >= budget.triggerAtTokens;
+  const overTrigger = input.tokens >= budget.triggerAtTokens || input.growthDue === true;
   const overLead = input.tokens >= budget.precomputeAtTokens;
 
   if (overTrigger) {
@@ -38,14 +40,17 @@ export function decideCompaction(input: CompactionSignals, budget: BudgetAllocat
       case "precomputing":
         return { action: "await-then-commit" };
       case "idle":
-        return { action: "precompute-then-commit" };
       case "committed":
-        // Already swapped at this watermark; a further swap needs new growth.
-        return { action: "none" };
+        // `committed` means the previous checkpoint exists but nothing is
+        // pending: a new cycle must be able to start, or a long session would
+        // compact exactly once.
+        return { action: "precompute-then-commit" };
     }
   }
 
-  if (overLead && input.phase === "idle") return { action: "precompute" };
+  if (overLead && (input.phase === "idle" || input.phase === "committed")) {
+    return { action: "precompute" };
+  }
   return { action: "none" };
 }
 

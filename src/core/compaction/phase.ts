@@ -52,7 +52,7 @@ export function detectPhase(events: readonly AgentEvent[]): PhaseSignals {
 }
 
 export type CommitDecision =
-  | { commit: true; reason: "boundary" | "emergency" | "manual" }
+  | { commit: true; reason: "boundary" | "emergency" | "manual" | "growth" }
   | { commit: false; reason: string };
 
 export interface CommitContext {
@@ -63,6 +63,8 @@ export interface CommitContext {
   usableTokens: number;
   /** The caller explicitly asked for compaction. */
   manual?: boolean;
+  /** Growth since the last checkpoint exceeded the growth step. */
+  growthDue?: boolean;
 }
 
 export function decideCommit(input: CommitContext): CommitDecision {
@@ -75,6 +77,10 @@ export function decideCommit(input: CommitContext): CommitDecision {
 
   // Above the ceiling there is no choice: overflow is fatal, a cache miss is not.
   if (input.tokens >= input.usableTokens) return { commit: true, reason: "emergency" };
+
+  // A large growth step is a deliberate cadence: fold at a closed tool batch
+  // rather than waiting for a subtask boundary that may be hours away.
+  if (input.growthDue) return { commit: true, reason: "growth" };
 
   if (input.phase.justCompletedSubtask) return { commit: true, reason: "boundary" };
 

@@ -281,6 +281,11 @@ async function checkCompaction(
   let swapped = await options.coordinator.onContextMeasured(before);
   if (swapped) {
     options.onContext?.("swapped");
+    const afterSwap = await options.contextBuilder.build({
+      events: options.log.all(),
+      prefix: options.coordinator.activePrefix,
+    });
+    options.coordinator.notePostSwapTokens(afterSwap.estimate.tokens);
     await assertFits(options, budget);
     return true;
   }

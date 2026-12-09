@@ -31,9 +31,11 @@ test("pure decision: precompute at the lead threshold, commit at the trigger", (
     decideCompaction({ tokens: budget.triggerAtTokens, phase: "precomputing" }, budget),
     { action: "await-then-commit" },
   );
+  // A committed checkpoint must still be able to start a new cycle; otherwise a
+  // long session would compact exactly once.
   assert.deepEqual(
     decideCompaction({ tokens: budget.triggerAtTokens, phase: "committed" }, budget),
-    { action: "none" },
+    { action: "precompute-then-commit" },
   );
 });
 
@@ -162,6 +164,26 @@ test("prefixFromLog replays the last commit for session resume", async () => {
   assert.ok((replayed?.sidecarPath ?? "").length > 0);
 });
 
+test("a long session compacts more than once", async () => {
+  const log = new InMemoryRunLog();
+  await seed(log, 1, 3);
+  const svc = new CompactionService({
+    runId: "r",
+    log,
+    budget,
+    policy: { ...DEFAULT_COMPACTION_POLICY, growthStepTokens: 1 },
+    summarizer: new FakeSummarizer(),
+    sidecar: new InMemorySidecarStore(),
+  });
+
+  assert.equal(await svc.compactNow({ reason: "manual" }), true);
+  svc.notePostSwapTokens(10);
+
+  await seed(log, 4, 6);
+  assert.equal(await svc.onContextMeasured(50), true, "second cycle must commit");
+  assert.equal(log.all().filter((event) => event.type === "compaction_committed").length, 2);
+});
+
 test("a second trigger does not commit twice", async () => {
   const log = new InMemoryRunLog();
   await seed(log, 1, 4);
@@ -170,4 +192,24 @@ test("a second trigger does not commit twice", async () => {
   // Emergency commit: already above the usable ceiling, so waiting is fatal.
   assert.equal(await svc.onContextMeasured(budget.usableTokens + 1), true);
   assert.equal(await svc.onContextMeasured(budget.usableTokens + 1), false);
+});
+test("growth since the last swap triggers a fold on a large window", async () => {
+  const log = new InMemoryRunLog();
+  await seed(log, 1, 3);
+  const svc = new CompactionService({
+    runId: "r",
+    log,
+    budget,
+    policy: { ...DEFAULT_COMPACTION_POLICY, growthStepTokens: 100 },
+    summarizer: new FakeSummarizer(),
+    sidecar: new InMemorySidecarStore(),
+  });
+
+  await svc.compactNow({ reason: "manual" });
+  svc.notePostSwapTokens(10);
+  await seed(log, 4, 6);
+
+  // 10 + 100 growth step = 110; the measured size must exceed that.
+  const swapped = await svc.onContextMeasured(500);
+  assert.equal(swapped, true);
 });

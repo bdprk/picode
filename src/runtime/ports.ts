@@ -118,6 +118,8 @@ export interface CompactionPort {
   readonly activePrefix: CompactedPrefix | null;
   readonly status: "idle" | "precomputing" | "ready" | "committed";
   onContextMeasured(tokens: number): Promise<boolean>;
+  /** Record the measured size after a swap, so growth is counted from there. */
+  notePostSwapTokens(tokens: number): void;
   compactNow(options?: {
     reason?: "auto" | "manual";
     instructions?: string;

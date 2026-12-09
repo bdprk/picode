@@ -140,6 +140,7 @@ export class AgentSession {
     usable: number;
     triggerAt: number;
     compactions: number;
+    cache: string;
   }> {
     const events = this.options.log.all();
     const budget = allocateBudget(this.options.model, this.options.policy);
@@ -156,6 +157,7 @@ export class AgentSession {
       usable: budget.usableTokens,
       triggerAt: budget.triggerAtTokens,
       compactions: countSwaps(events),
+      cache: this.cacheAuditLine(),
     };
   }
 
