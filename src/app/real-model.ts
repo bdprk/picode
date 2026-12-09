@@ -219,7 +219,9 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
   const adapterOptions = {
     model,
     ...(apiKey ? { apiKey } : {}),
-    maxOutputTokens: Math.min(8_000, model.maxTokens),
+    // Never ask for more output than the window can hold: a provider would
+    // reject the request. modelInfo already accounts for an overridden window.
+    maxOutputTokens: Math.min(8_000, model.maxTokens, modelInfo.maxOutputTokens),
     sessionId,
   };
 
