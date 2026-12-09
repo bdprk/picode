@@ -104,16 +104,20 @@ PI_PROVIDER=anthropic PI_MODEL=<model-id> ANTHROPIC_API_KEY=... node --import ts
    the single biggest saving in coding work.
 3. **Decide** — pure `decideCompaction`: precompute in the lead window (never
    blocking), swap at the trigger, force one blocking swap if a turn overshoots.
+   The reserve is capped at a quarter of the window: on a forced small window a
+   fixed 16K reserve would eat the entire context and leave nothing to compact
+   into.
 4. **Precompute** — freeze the watermark synchronously, then three shards
    (intent & progress / code & errors / user words) summarize in parallel.
 5. **Commit** — append `compaction_committed` + `context_view_swapped`, write
    the frozen slice to the sidecar.
 6. **Assemble** — a *byte-stable head* first (sealed contract, project map,
    skills index), then the checkpoint + fact ledger + sidecar pointer + verbatim
-   user words, then a *volatile block* (task ledger, failure memory, persistent
-   memory) immediately before the recent turns, then the raw recent turns.
-   Keeping volatile state out of the head is what lets a provider prefix cache
-   hit across turns; `test/stable-prefix.test.ts` asserts head equality.
+   user words, then the raw recent turns, and **last** a volatile block (task
+   ledger, failure memory, persistent memory, lessons). Volatile state must come
+   after the append-only history: anything that changes every turn would
+   invalidate the provider cache if it preceded the history. The bands and
+   order are asserted by `test/stable-prefix.test.ts`.
    A fitter trims optional material if the window would still be exceeded.
 7. **Recover** — `history_search` and `history_recover` read exact bytes back.
    There is deliberately no model-side `compress`.
