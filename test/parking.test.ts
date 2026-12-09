@@ -118,3 +118,22 @@ test("a parked run reports partial and records the reason", async () => {
   const handoff = h.session.handoff();
   assert.ok(handoff.includes("Status: partial"));
 });
+test("repeated review rejections park the run", () => {
+  const events: AgentEvent[] = Array.from({ length: 3 }, (_, i) => ({
+    ...seq(i + 1),
+    type: "system_note",
+    text: `[REVIEW] Changes requested: the diff does not address the requirement (${i})`,
+  }));
+  const decision = decideParking(events);
+  assert.equal(decision.park, true);
+  assert.equal(decision.reason, "review_exhausted");
+});
+
+test("two review rejections are not enough to park", () => {
+  const events: AgentEvent[] = Array.from({ length: 2 }, (_, i) => ({
+    ...seq(i + 1),
+    type: "system_note",
+    text: "[REVIEW] Changes requested: fix it",
+  }));
+  assert.equal(decideParking(events).park, false);
+});

@@ -77,6 +77,7 @@ export async function buildAutonomousSession(config: SessionConfig): Promise<Ass
   const skills = config.skillsDir
     ? new FileSkillSource(config.skillsDir)
     : new InMemorySkillSource([]);
+  const skillsIndex = await skills.list();
 
   const runner = new NodeCommandRunner(config.cwd, commandPolicy);
   const sidecar = new FileSidecarStore(join(config.cwd, ".agent", "history"));
@@ -94,6 +95,7 @@ export async function buildAutonomousSession(config: SessionConfig): Promise<Ass
     sidecar,
     projectMap: new FileProjectMapSource(config.cwd),
     skills,
+    skillsIndex,
     runner,
     summarizer: new FakeSummarizer(),
     model: new FakeModel(config.script ?? []),

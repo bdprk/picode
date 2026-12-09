@@ -18,7 +18,7 @@ import type { AgentEvent } from "./events.js";
 import { latestLedger } from "./task-ledger.js";
 import { collectFailures } from "./failure-memory.js";
 
-export type ParkReason = "all_blocked" | "failure_exhausted" | "no_progress";
+export type ParkReason = "all_blocked" | "failure_exhausted" | "review_exhausted" | "no_progress";
 
 export interface ParkDecision {
   park: boolean;
@@ -31,11 +31,14 @@ export interface ParkPolicy {
   failureAllowance: number;
   /** Turns without a passing acceptance run, and without new files, before parking. */
   staleTurns: number;
+  /** Review rejections tolerated before the run parks. */
+  reviewAttempts: number;
 }
 
 export const DEFAULT_PARK_POLICY: ParkPolicy = {
   failureAllowance: 2,
   staleTurns: 6,
+  reviewAttempts: 3,
 };
 
 /**
@@ -76,7 +79,19 @@ export function decideParking(
     };
   }
 
-  // 3. No progress: no acceptance pass in the last N turns.
+  // 3. The reviewer keeps rejecting: retrying the same completion cannot help.
+  const rejections = events.filter(
+    (event) => event.type === "system_note" && event.text.startsWith("[REVIEW]"),
+  );
+  if (rejections.length >= policy.reviewAttempts) {
+    return {
+      park: true,
+      reason: "review_exhausted",
+      detail: `${rejections.length} review rejections without approval`,
+    };
+  }
+
+  // 4. No progress: no acceptance pass in the last N turns.
   const lastPass = findLastPassingAcceptance(events);
   const turnsSince = countTurnsAfter(events, lastPass);
   if (turnsSince >= policy.staleTurns) {

@@ -58,6 +58,8 @@ export interface HarnessOptions {
   projectMap?: string;
   /** Inner tool port override, for timing or failure scenarios. */
   tool?: import("../src/runtime/ports.js").ToolPort;
+  /** Skills visible to the first turn. */
+  skills?: readonly import("../src/core/skills.js").SkillMeta[];
   /** Set a huge threshold to test compaction independently of offload. */
   offloadPolicy?: import("../src/core/output-offload.js").OffloadPolicy;
 }
@@ -75,7 +77,7 @@ export function harness(options: HarnessOptions = {}): Harness {
   const log = new InMemoryRunLog();
   const memory = new InMemoryMemoryStore();
   const sidecar = new InMemorySidecarStore();
-  const skills = new InMemorySkillSource([]);
+  const skills = new InMemorySkillSource(options.skills ?? []);
   const summarizer = options.summarizer ?? new FakeSummarizer(options.failShards ?? []);
   const runner = options.runner ?? new ScriptedRunner();
 
@@ -91,6 +93,7 @@ export function harness(options: HarnessOptions = {}): Harness {
     offloadPolicy: options.offloadPolicy ?? { offloadChars: Number.MAX_SAFE_INTEGER, keepChars: 1_200 },
     projectMap: new InMemoryProjectMap(options.projectMap),
     skills,
+    skillsIndex: options.skills ?? [],
     runner,
     summarizer,
     model: new FakeModel(options.script ?? []),

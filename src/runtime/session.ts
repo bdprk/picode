@@ -197,8 +197,12 @@ export function composeSession(
     clock,
   });
 
-  const skills: Array<{ name: string; description: string; dir: string }> = [];
-  void ports.skills.list().then((metas) => skills.push(...metas));
+  // Skills metadata must be present on the very first turn, so callers should
+  // preload it. The async fallback exists only for callers that cannot.
+  const skills: Array<{ name: string; description: string; dir: string }> = [...(ports.skillsIndex ?? [])];
+  if (!ports.skillsIndex) {
+    void ports.skills.list().then((metas) => skills.push(...metas));
+  }
 
   const contextBuilder = new ContextBuilder({
     model: ports.modelInfo,

@@ -152,6 +152,8 @@ export interface SessionPorts {
   sidecar: SidecarStore;
   projectMap: ProjectMapSource;
   skills: SkillSource;
+  /** Preloaded metadata; if absent composeSession loads it asynchronously. */
+  skillsIndex?: readonly SkillMeta[];
   runner: CommandRunner;
   summarizer: SummarizerPort;
   model: ModelPort;

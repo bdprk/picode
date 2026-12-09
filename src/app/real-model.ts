@@ -105,6 +105,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
   const memory = new FileMemoryStore(join(config.cwd, ".agent", "memory.json"));
   const sidecar = new FileSidecarStore(join(config.cwd, ".agent", "history"));
   const skills = config.skillsDir ? new FileSkillSource(config.skillsDir) : { list: async () => [], body: async () => "" };
+  const skillsIndex = await skills.list();
   const runner = new NodeCommandRunner(config.cwd, commandPolicy);
 
   // The ambient-auth marker means "use the provider's own login"; do not send it.
@@ -130,6 +131,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     sidecar,
     projectMap: new FileProjectMapSource(config.cwd),
     skills,
+    skillsIndex,
     runner,
     summarizer: new PiSummarizer(adapterOptions),
     model: new PiModelPort(adapterOptions),
