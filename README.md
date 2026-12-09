@@ -164,9 +164,13 @@ reviewer is treated as an infrastructure fault: the run stops with
 - 118 tests pass; `tsc --noEmit` clean.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
-- The pi-ai adapter compiles and its encode/decode path is covered by golden
-  transcripts. **It has not been run against a live provider here**: this
-  machine has no API key, so real-call behaviour is unverified.
+- The pi-ai adapter is exercised end to end through pi-ai's own stream
+  machinery using its faux provider: text, tool calls, error stops, length
+  stops, and a **complete autonomous run** (contract -> red -> repair -> green ->
+  handoff) with real files, shell, git, acceptance execution, and checkpoints.
+- **No live provider call has been made**: this machine has no API key, so
+  provider-specific behaviour (cache headers, billing usage, rate limits) is
+  still unverified.
 
 ## Known limitations
 

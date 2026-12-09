@@ -68,6 +68,86 @@ export const MODEL_TOOLS: Tool[] = [
     },
   },
   {
+    name: "contract_show",
+    description: "Show the currently recorded acceptance contract.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "contract_revise",
+    description:
+      "Revise the sealed contract. Requires a written reason; the new contract is re-sealed and recorded.",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: { type: "string" },
+        requirement: { type: "string" },
+        criteria: { type: "array", items: { type: "object" } },
+        assumptions: { type: "array", items: { type: "string" } },
+        outOfScope: { type: "array", items: { type: "string" } },
+        frozenPaths: { type: "array", items: { type: "string" } },
+      },
+      required: ["reason"],
+    },
+  },
+  {
+    name: "task_show",
+    description: "Show the durable task ledger.",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "task_block",
+    description:
+      "Mark a subtask blocked with a reason. Blocking every remaining task lets the run park instead of retrying.",
+    parameters: {
+      type: "object",
+      properties: { id: { type: "string" }, reason: { type: "string" } },
+      required: ["id", "reason"],
+    },
+  },
+  {
+    name: "memory_plan",
+    description: "Persist the plan to disk so it survives restarts and compaction.",
+    parameters: { type: "object", properties: { plan: { type: "string" } }, required: ["plan"] },
+  },
+  {
+    name: "memory_note",
+    description: "Append a progress note to persistent memory.",
+    parameters: { type: "object", properties: { note: { type: "string" } }, required: ["note"] },
+  },
+  {
+    name: "memory_task_add",
+    description: "Add a task to persistent memory (plain text, survives restarts).",
+    parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+  },
+  {
+    name: "memory_task_done",
+    description: "Mark a persistent-memory task as done.",
+    parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+  },
+  {
+    name: "skill_load",
+    description: "Load a skill body by name; only names and descriptions are listed by default.",
+    parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+  },
+  {
+    name: "repo_map",
+    description:
+      "Query the repository index for a symbol name or path fragment. Use it before reading whole files.",
+    parameters: {
+      type: "object",
+      properties: { query: { type: "string" }, refresh: { type: "boolean" } },
+    },
+  },
+  {
+    name: "test_plan",
+    description:
+      "List the tests that can observe the files changed so far. The full suite still gates completion.",
+    parameters: {
+      type: "object",
+      properties: { files: { type: "array", items: { type: "string" } } },
+    },
+  },
+  {
     name: "read",
     description: "Read a file inside the workspace.",
     parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
