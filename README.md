@@ -168,6 +168,19 @@ where acceptance had not passed. This is a fast model, not the strongest one
 available; the baseline exists to compare harness changes, not to flatter the
 model.
 
+A re-run of individual tasks after the fresh-run, parking, and session-scoping
+fixes (same model, same gateway):
+
+```
+fix-exports-typo     partial 15 iters   (parks no_progress; was 31 iters of spin)
+blocked-then-park    partial 40 iters   (task is solvable; this model flails)
+real task, fresh repo                 complete 1/1,  9 iters, 94.8% cache
+same task, repo with four earlier runs complete 1/1, 17 iters, 89.0% cache
+```
+
+The second row is the one that used to end at the cap with 22 blocked
+completions; it now stops with a recorded reason.
+
 ## Self-evolution (lessons across runs)
 
 `core/lessons.ts` derives, from each completed run, the tool sequence that
