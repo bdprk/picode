@@ -238,3 +238,24 @@ test("a green acceptance wins over an old repeated failure", async () => {
   assert.equal(outcome.status, "complete");
   assert.equal(h.log.all().filter((event) => event.type === "run_parked").length, 0);
 });
+
+test("repeated red-first refusals park instead of spanning to the cap", async () => {
+  // Seen on a real eval task: the baseline passed, so completion could never
+  // be proven; the run made 11 refused attempts and burned 40 iterations.
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: contract },
+      ...Array.from({ length: 25 }, (_, i) => ({ kind: "respond" as const, text: `done ${i}` })),
+    ],
+    guards: [requireAcceptancePass],
+    runner: new ScriptedRunner(() => ({ ok: true, exitCode: 0 })),
+    projectMap: undefined,
+  });
+
+  const outcome = await h.session.prompt("make it pass");
+  assert.equal(outcome.status, "partial");
+  assert.ok(outcome.iterations <= 15, `iterations must stay bounded, got ${outcome.iterations}`);
+  const parked = h.log.all().filter((event) => event.type === "run_parked");
+  assert.equal(parked.length, 1);
+  assert.equal(parked[0]?.reason, "no_progress");
+});
