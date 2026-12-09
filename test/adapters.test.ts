@@ -137,3 +137,37 @@ test("grep refuses an invalid pattern", async () => {
   assert.equal(invalid.ok, false);
   assert.equal(invalid.errorCode, "E_ARGS");
 });
+
+test("sidecar read refuses paths outside its own directory", async () => {
+  const dir = await tempDir("pi-sidecar-guard-");
+  const store = new (await import("../src/adapters/fs/sidecar-store.js")).FileSidecarStore(join(dir, "history"));
+  const written = await store.write("inside");
+
+  assert.equal((await store.read(written)).trim(), "inside");
+  await assert.rejects(() => store.read("C:/Windows/win.ini"), /outside the history directory/);
+  await assert.rejects(() => store.read("../escape.txt"), /outside the history directory/);
+});
+
+test("read supports a line range so large files stay affordable", async () => {
+  const dir = await tempDir("pi-read-range-");
+  const lines = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`);
+  await writeFile(join(dir, "big.txt"), lines.join("\n"), "utf8");
+
+  const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
+  const signal = new AbortController().signal;
+
+  const window = await tools.execute({ name: "read", arguments: { path: "big.txt", offset: 10, limit: 5 } }, signal);
+  assert.equal(window.ok, true);
+  assert.ok(window.output.includes("[lines 10-14 of 100]"));
+  assert.ok(window.output.includes("line 10"));
+  assert.ok(window.output.includes("line 14"));
+  assert.ok(!window.output.includes("line 15"));
+});
+
+test("a full read returns the whole file without a range header", async () => {
+  const dir = await tempDir("pi-read-full-");
+  await writeFile(join(dir, "small.txt"), "a\nb\nc\n", "utf8");
+  const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
+  const result = await tools.execute({ name: "read", arguments: { path: "small.txt" } }, new AbortController().signal);
+  assert.equal(result.output, "a\nb\nc\n");
+});

@@ -149,8 +149,16 @@ export const MODEL_TOOLS: Tool[] = [
   },
   {
     name: "read",
-    description: "Read a file inside the workspace.",
-    parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] },
+    description: "Read a file inside the workspace, optionally a line range (offset is 1-based).",
+    parameters: {
+      type: "object",
+      properties: {
+        path: { type: "string" },
+        offset: { type: "number" },
+        limit: { type: "number" },
+      },
+      required: ["path"],
+    },
   },
   {
     name: "write",

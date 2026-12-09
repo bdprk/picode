@@ -66,7 +66,12 @@ export class WorkspaceTools implements ToolPort {
 
     switch (intent.name) {
       case "read":
-        return this.read(intent.name, rawPath);
+        return this.read(
+          intent.name,
+          rawPath,
+          typeof intent.arguments["offset"] === "number" ? (intent.arguments["offset"] as number) : undefined,
+          typeof intent.arguments["limit"] === "number" ? (intent.arguments["limit"] as number) : undefined,
+        );
       case "write":
         return this.write(intent.name, rawPath, String(intent.arguments["content"] ?? ""));
       case "edit":
@@ -101,7 +106,12 @@ export class WorkspaceTools implements ToolPort {
     }
   }
 
-  private async read(name: string, path: string): Promise<Observation> {
+  private async read(
+    name: string,
+    path: string,
+    offset?: number,
+    limit?: number,
+  ): Promise<Observation> {
     const resolved = this.resolveInside(path);
     if (!resolved.ok) return fail(name, resolved.reason, "E_PATH");
     try {
@@ -110,7 +120,18 @@ export class WorkspaceTools implements ToolPort {
         return fail(name, `${resolved.relative} is ${info.size} bytes, above the ${this.maxReadBytes} read limit`, "E_TOO_LARGE");
       }
       const text = await readFile(resolved.absolute, "utf8");
-      return ok(name, text);
+
+      // Line-ranged reads keep large files affordable: read a window, not the
+      // whole thing, when only one function or section is relevant.
+      if (offset === undefined && limit === undefined) return ok(name, text);
+      const lines = text.split(String.fromCharCode(10));
+      const start = Math.max(0, (offset ?? 1) - 1);
+      const end = limit !== undefined ? Math.min(lines.length, start + Math.max(0, limit)) : lines.length;
+      const slice = lines.slice(start, end);
+      return ok(
+        name,
+        `[lines ${start + 1}-${end} of ${lines.length}]` + String.fromCharCode(10) + slice.join(String.fromCharCode(10)),
+      );
     } catch {
       return fail(name, `cannot read ${resolved.relative}`, "E_NOT_FOUND");
     }
