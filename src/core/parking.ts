@@ -96,13 +96,18 @@ export function decideParking(
   // allowed to take as long as it needs.
   if (!latestContract(events)) return { park: false };
 
+  // The log is shared across runs in one repository. Progress is a property of
+  // the *current* run, so every turn counter starts at its run_started event:
+  // an earlier run's edits, checks, and green results must not park a fresh run.
+  const scoped = scopeToCurrentRun(events);
+
   // An untested edit is unverified work, not a stall: give it a chance to run.
-  const lastEdit = lastEditSeq(events);
-  const lastCheck = lastAcceptanceSeq(events);
+  const lastEdit = lastEditSeq(scoped);
+  const lastCheck = lastAcceptanceSeq(scoped);
   if (lastEdit > lastCheck) return { park: false };
 
-  const lastPass = findLastPassingAcceptance(events);
-  const turnsSince = countTurnsAfter(events, lastPass);
+  const lastPass = findLastPassingAcceptance(scoped);
+  const turnsSince = countTurnsAfter(scoped, lastPass);
   // Before any edit the agent may still be exploring. That is not a stall; give
   // it a longer leash than a fix that has already been attempted.
   const allowance = lastEdit === 0 ? policy.staleTurns * 3 : policy.staleTurns;
@@ -115,6 +120,15 @@ export function decideParking(
   }
 
   return { park: false };
+}
+
+/** Seq of the latest `run_started`; everything before it belongs to earlier runs. */
+function scopeToCurrentRun(events: readonly AgentEvent[]): readonly AgentEvent[] {
+  let start = 0;
+  for (const event of events) {
+    if (event.type === "run_started") start = Math.max(start, event.seq);
+  }
+  return start === 0 ? events : events.filter((event) => event.seq >= start);
 }
 
 function lastEditSeq(events: readonly AgentEvent[]): number {
@@ -160,9 +174,11 @@ function countTurnsAfter(events: readonly AgentEvent[], seq: number): number {
   return count;
 }
 
-/** Count reviewer rejections so far. */
+/** Count reviewer rejections in the current run. */
 export function countReviewRejections(events: readonly AgentEvent[]): number {
-  return events.filter((event) => event.type === "system_note" && event.text.startsWith("[REVIEW]")).length;
+  return scopeToCurrentRun(events).filter(
+    (event) => event.type === "system_note" && event.text.startsWith("[REVIEW]"),
+  ).length;
 }
 
 export function renderParking(decision: ParkDecision): string {

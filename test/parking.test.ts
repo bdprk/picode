@@ -151,6 +151,40 @@ test("review rejections are counted, not treated as a parking signal before a ne
   assert.equal(decideParking(events).park, false);
 });
 
+test("review rejections from an earlier run do not count against the current one", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "run_started", taskId: "old" },
+    { ...seq(2), type: "system_note", text: "[REVIEW] Changes requested: a" },
+    { ...seq(3), type: "system_note", text: "[REVIEW] Changes requested: b" },
+    { ...seq(4), type: "system_note", text: "[REVIEW] Changes requested: c" },
+    { ...seq(5), type: "run_started", taskId: "new" },
+    { ...seq(6), type: "system_note", text: "[REVIEW] Changes requested: d" },
+  ];
+  assert.equal(countReviewRejections(events), 1, "only the current run's rejection counts");
+});
+
+test("an earlier run's green acceptance does not shorten the new run's leash", () => {
+  const events: AgentEvent[] = [
+    { ...seq(1), type: "run_started", taskId: "old" },
+    {
+      ...seq(2),
+      type: "contract_recorded",
+      contract: { requirement: "x", criteria: [], assumptions: [], outOfScope: [], seal: "s", initialExpectation: "red", frozenPaths: [] },
+    },
+    { ...seq(3), type: "tool_completed", toolCallId: "e1", name: "edit", status: "success", output: "ok", durationMs: 1 },
+    {
+      ...seq(4),
+      type: "acceptance_checked",
+      results: [{ id: "c1", check: "npm test", ok: true, output: "pass" }],
+    },
+    // Ten turns of the old run after its green: enough to park on no_progress.
+    ...Array.from({ length: 10 }, (_, i) => ({ ...seq(5 + i), type: "tool_started" as const, toolCallId: `o${i}`, name: "read", input: {} })),
+    { ...seq(15), type: "run_started", taskId: "new" },
+  ];
+  const decision = decideParking(events);
+  assert.equal(decision.park, false, "the new run has its own turn budget");
+});
+
 test("three review rejections park the run after the newest rejection", async () => {
   let calls = 0;
   const h = harness({
