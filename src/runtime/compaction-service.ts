@@ -45,7 +45,11 @@ export class CompactionService implements CompactionPort {
 
   constructor(private readonly options: CompactionServiceOptions) {
     this.clock = options.clock ?? Date.now;
-    this.shardTimeoutMs = options.shardTimeoutMs ?? 30_000;
+    // Measured on the configured gateway: summarising a 5K-char slice took
+    // 24s and a 20K-char slice took 41s. A 30s deadline cut those calls off
+    // and the whole compaction reported "no output". 90s still bounds a hung
+    // provider without discarding work that is merely slow.
+    this.shardTimeoutMs = options.shardTimeoutMs ?? 90_000;
     this.committed = options.initialPrefix ?? null;
   }
 

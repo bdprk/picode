@@ -130,6 +130,32 @@ test("shards that return only whitespace are named as empty output, not failure"
   assert.equal(svc.describeEmpty(), "all shards produced no output");
 });
 
+test("a shard that outlives the deadline is reported as a failure", async () => {
+  const log = new InMemoryRunLog();
+  await seed(log, 1, 3);
+  const svc = new CompactionService({
+    runId: "r",
+    log,
+    budget,
+    policy: DEFAULT_COMPACTION_POLICY,
+    summarizer: {
+      summarize: (_kind, _events, signal) =>
+        new Promise<string>((_resolve, reject) => {
+          signal.addEventListener(
+            "abort",
+            () => reject(new Error("the operation was aborted due to timeout")),
+            { once: true },
+          );
+        }),
+    },
+    sidecar: new InMemorySidecarStore(),
+    clock: () => 1,
+    shardTimeoutMs: 1,
+  });
+  assert.equal(await svc.compactNow({ reason: "manual" }), false);
+  assert.match(svc.describeEmpty(), /every shard failed \(.*aborted/);
+});
+
 test("an empty frozen slice says why there was nothing to compact", async () => {
   const log = new InMemoryRunLog();
   await log.append({ type: "run_started", runId: "r", ts: 1, taskId: "t" });

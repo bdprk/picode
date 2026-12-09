@@ -303,8 +303,16 @@ complete, 1/1 acceptance, 9 iterations, no provider call.
   empty state it hit — an empty frozen slice, shards that returned no text, or
   every shard failing with the first error — and the loop reports it, so the
   same refusal reads e.g. `... produced nothing (all shards produced no
-  output)` instead of guessing. The trigger works; the summarisation of that
-  oversized slice is what failed.
+  output)` instead of guessing.
+
+  Probing the configured provider directly found the real cause: slicing
+  repetitive filler of 0.5K / 5K / 20K / 78K chars took 3.4s / 24.3s / 40.6s /
+  5.2s and every call returned text ("none" for the filler, a real section for
+  the largest slice). The service's shard deadline was 30s, so the 5K- and
+  20K-char calls were aborted and the compaction reported every shard failed.
+  The deadline is now 90s — still a bound on a hung provider, no longer a
+  bound on merely slow summarisation. The trigger works; the summarisation
+  was being cut off.
 
 Seven real attempts now. A committed compaction has been observed once (34K window,
 three specs; frozenUpTo 15, tokensBefore 15672) but that recording predates the
