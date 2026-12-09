@@ -26,6 +26,7 @@ import { WorkspaceTools, workspacePathChecker } from "../adapters/fs/tools.js";
 import { FileRepoMap } from "../adapters/fs/repo-map.js";
 import { PiModelPort, PiSummarizer } from "../adapters/pi/model-port.js";
 import { PiReviewer } from "../adapters/pi/reviewer.js";
+import { FileDecisionStore, RecordedModelPort } from "../adapters/replay/recorded-model.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { checkCommand } from "../core/safety.js";
@@ -129,6 +130,10 @@ export interface RealModelConfig {
   contextWindowOverride?: number;
   /** Disable tool-output offload, so large reads really grow the context. */
   offload?: boolean;
+  /** Record every model decision to this JSONL file as the run happens. */
+  recordTo?: string;
+  /** Answer from a recording instead of the provider; a miss is an error. */
+  replayFrom?: string;
 }
 
 export interface RealModelSession {
@@ -245,7 +250,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     runner,
     lessons,
     summarizer: new PiSummarizer(adapterOptions),
-    model: new PiModelPort(adapterOptions),
+    model: withRecording(new PiModelPort(adapterOptions), config),
     modelInfo,
     tool: router,
     policy,
@@ -292,6 +297,16 @@ function buildHandlersWith(deps: {
 }
 
 /** Whether a real provider looks usable in this environment. */
+function withRecording(inner: import("../runtime/ports.js").ModelPort, config: RealModelConfig): import("../runtime/ports.js").ModelPort {
+  if (config.replayFrom) {
+    return new RecordedModelPort(inner, new FileDecisionStore(config.replayFrom), { mode: "replay" });
+  }
+  if (config.recordTo) {
+    return new RecordedModelPort(inner, new FileDecisionStore(config.recordTo), { mode: "record" });
+  }
+  return inner;
+}
+
 export function hasRealModel(): boolean {
   const external = loadExternalProviders();
   if (Object.values(external).some((provider) => provider.models.length > 0)) return true;

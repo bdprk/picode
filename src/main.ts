@@ -25,6 +25,8 @@ Options:
   --max-iterations <n>   hard cap on model turns (default: 40)
   --max-tool-calls <n>   hard cap on tool executions
   --timeout-ms <n>       wall-clock budget, default 1800000 (30 min)
+  --record <file>        record every model decision to JSONL (for replay)
+  --replay <file>        answer from a recording; a miss is an error
   --context-window <n>   override the model window (testing compaction)
   --no-offload           keep large tool output inline (testing compaction)
   --quiet                only print the final handoff
@@ -43,6 +45,8 @@ interface Args {
   cwd: string;
   maxToolCalls?: number;
   timeoutMs?: number;
+  recordTo?: string;
+  replayFrom?: string;
   maxIterations?: number;
   contextWindow?: number;
   offload: boolean;
@@ -54,6 +58,8 @@ export function parseArgs(argv: readonly string[]): Args {
   let cwd = process.cwd();
   let maxToolCalls: number | undefined;
   let timeoutMs: number = 1_800_000;
+  let recordTo: string | undefined;
+  let replayFrom: string | undefined;
   let maxIterations: number | undefined;
   let contextWindow: number | undefined;
   let offload = true;
@@ -83,6 +89,14 @@ export function parseArgs(argv: readonly string[]): Args {
       maxIterations = numeric(argv[++i], "--max-iterations");
     } else if (arg === "--context-window") {
       contextWindow = numeric(argv[++i], "--context-window");
+    } else if (arg === "--record") {
+      const value = argv[++i];
+      if (!value) throw new Error("usage: --record needs a file");
+      recordTo = value;
+    } else if (arg === "--replay") {
+      const value = argv[++i];
+      if (!value) throw new Error("usage: --replay needs a file");
+      replayFrom = value;
     } else if (arg === "--no-offload") {
       offload = false;
     } else if (arg === "--quiet" || arg === "-q") {
@@ -103,6 +117,8 @@ export function parseArgs(argv: readonly string[]): Args {
     cwd,
     ...(maxToolCalls !== undefined ? { maxToolCalls } : {}),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    ...(recordTo !== undefined ? { recordTo } : {}),
+    ...(replayFrom !== undefined ? { replayFrom } : {}),
     ...(maxIterations !== undefined ? { maxIterations } : {}),
     ...(contextWindow !== undefined ? { contextWindow } : {}),
     offload,
@@ -141,6 +157,8 @@ async function main(): Promise<void> {
     modelId: chosen.modelId,
     ...(args.maxToolCalls !== undefined ? { maxToolCalls: args.maxToolCalls } : {}),
     ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+    ...(args.recordTo ? { recordTo: resolve(args.recordTo) } : {}),
+    ...(args.replayFrom ? { replayFrom: resolve(args.replayFrom) } : {}),
     ...(args.maxIterations !== undefined ? { maxIterations: args.maxIterations } : {}),
     ...(args.contextWindow !== undefined ? { contextWindowOverride: args.contextWindow } : {}),
     offload: args.offload,

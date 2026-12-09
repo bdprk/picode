@@ -82,6 +82,12 @@ export interface ModelResult {
   usage?: Usage;
 }
 
+/** Recorded decisions keyed by the assembled request; used by the replay adapter. */
+export interface DecisionStore {
+  get(key: string): Promise<ModelResult | null>;
+  put(key: string, result: ModelResult): Promise<void>;
+}
+
 export interface ModelPort {
   decide(context: AssembledContext, signal: AbortSignal): Promise<ModelResult>;
 }
