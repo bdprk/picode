@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Autonomous coding-agent harness for long tasks: recoverable compaction, acceptance integrity, worktree checkpoints",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test --import tsx test/*.test.ts",
     "demo": "tsx src/demo.ts",
@@ -14,7 +14,8 @@
     "demo:repo": "tsx src/demo-repo.ts",
     "demo:pi": "tsx src/demo-pi.ts",
     "verify": "npm run typecheck && npm test && npm run demo:pi",
-    "agent": "tsx src/main.ts"
+    "agent": "tsx src/main.ts",
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
@@ -26,5 +27,14 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "bin": {
+    "picode": "dist/main.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "AGENTS.md"
+  ]
 }
