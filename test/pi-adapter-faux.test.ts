@@ -136,3 +136,31 @@ test("a length stop is rejected rather than treated as a complete answer", async
     faux.unregister();
   }
 });
+
+test("an empty summarizer answer is retried once before being accepted as none", async () => {
+  const faux = registerFauxProvider({
+    api: "faux-wire-empty",
+    provider: "faux-wire",
+    models: [{ id: "faux-6", contextWindow: 100_000, maxTokens: 4_096 }],
+  });
+  try {
+    const events: AgentEvent[] = [{ runId: "r", seq: 1, ts: 1, type: "user_message", text: "work" }];
+    const summarizer = new PiSummarizer({ model: faux.getModel() });
+
+    faux.setResponses([
+      fauxAssistantMessage([]),
+      fauxAssistantMessage([fauxText("recovered section")]),
+    ]);
+    assert.equal(
+      await summarizer.summarize("intent_progress", events, new AbortController().signal),
+      "recovered section",
+    );
+    assert.equal(faux.getPendingResponseCount(), 0);
+
+    faux.setResponses([fauxAssistantMessage([]), fauxAssistantMessage([fauxText("   ")])]);
+    assert.equal(await summarizer.summarize("code_errors", events, new AbortController().signal), "");
+    assert.equal(faux.getPendingResponseCount(), 0);
+  } finally {
+    faux.unregister();
+  }
+});
