@@ -98,7 +98,8 @@ test("a replay miss is an error, not a silent network call", async () => {
   await assert.rejects(() => replaying.prompt("different task"), /replay_miss/);
 });
 test("the decision key ignores timing noise but not real content", async () => {
-  const { decisionKey, stableForHash } = await import("../src/adapters/replay/recorded-model.js");
+  const { decisionKey } = await import("../src/adapters/replay/recorded-model.js");
+  const { stableForHash } = await import("../src/core/replay-key.js");
   assert.equal(stableForHash("took 12.5ms at 2026-12-09T10:00:00Z"), stableForHash("took 99ms at 2026-12-09T11:22:33Z"));
   const a = decisionKey({ messages: [{ role: "user", content: "test took 12ms" }] } as never);
   const b = decisionKey({ messages: [{ role: "user", content: "test took 900ms" }] } as never);
@@ -166,4 +167,46 @@ test("command results replay by command and occurrence", async () => {
   assert.equal((await replay.run("npm test", signal)).output, "run 1");
   assert.equal((await replay.run("npm test", signal)).output, "run 2");
   assert.equal(innerCalls, 0);
+});
+test("summaries record and replay keyed by shard and events, ignoring seq and ts", async () => {
+  const { InMemorySummaryStore, RecordedSummarizerPort } = await import("../src/adapters/replay/recorded-summarizer.js");
+  const signal = new AbortController().signal;
+  const events = [{ runId: "r", seq: 1, ts: 1, type: "user_message" as const, text: "hi" }];
+
+  let calls = 0;
+  const inner = {
+    async summarize(kind: string, items: readonly unknown[]) {
+      calls += 1;
+      return `summary ${kind} ${items.length} ${calls}`;
+    },
+  };
+  const store = new InMemorySummaryStore();
+  const recording = new RecordedSummarizerPort(inner as never, store, { mode: "record" });
+  const one = await recording.summarize("intent_progress" as never, events as never, signal);
+  const two = await recording.summarize("code_errors" as never, events as never, signal);
+  assert.ok(one.startsWith("summary intent_progress"));
+  assert.ok(two.startsWith("summary code_errors 1"));
+
+  let replayCalls = 0;
+  const replay = new RecordedSummarizerPort(
+    {
+      async summarize() {
+        replayCalls += 1;
+        throw new Error("no");
+      },
+    } as never,
+    store,
+    { mode: "replay" },
+  );
+  const again = await replay.summarize(
+    "intent_progress" as never,
+    [{ ...events[0], seq: 9, ts: 99 }] as never,
+    signal,
+  );
+  assert.equal(again, one, "seq and ts must not change the key");
+  assert.equal(replayCalls, 0);
+  await assert.rejects(
+    () => replay.summarize("user_verbatim" as never, events as never, signal),
+    /replay_miss/,
+  );
 });

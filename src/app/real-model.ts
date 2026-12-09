@@ -29,6 +29,7 @@ import { PiReviewer } from "../adapters/pi/reviewer.js";
 import { FileDecisionStore, RecordedModelPort } from "../adapters/replay/recorded-model.js";
 import { FileObservationStore, RecordedToolPort } from "../adapters/replay/recorded-tool.js";
 import { FileCommandResultStore, RecordedCommandRunner } from "../adapters/replay/recorded-command.js";
+import { FileSummaryStore, RecordedSummarizerPort } from "../adapters/replay/recorded-summarizer.js";
 import { NodeCommandRunner } from "../adapters/process/command-runner.js";
 import { GitCheckpoints } from "../adapters/process/checkpoints.js";
 import { checkCommand } from "../core/safety.js";
@@ -251,7 +252,7 @@ export async function buildRealModelSession(config: RealModelConfig): Promise<Re
     skillsIndex,
     runner,
     lessons,
-    summarizer: new PiSummarizer(adapterOptions),
+    summarizer: withRecordedSummarizer(new PiSummarizer(adapterOptions), config),
     model: withRecording(new PiModelPort(adapterOptions), config),
     modelInfo,
     tool: withRecordedTools(router, config, log),
@@ -308,6 +309,23 @@ function withRecordedCommands(
   }
   if (config.recordTo) {
     return new RecordedCommandRunner(inner, new FileCommandResultStore(config.recordTo + ".commands"), { mode: "record" });
+  }
+  return inner;
+}
+
+function withRecordedSummarizer(
+  inner: import("../runtime/ports.js").SummarizerPort,
+  config: RealModelConfig,
+): import("../runtime/ports.js").SummarizerPort {
+  if (config.replayFrom) {
+    return new RecordedSummarizerPort(inner, new FileSummaryStore(config.replayFrom + ".summaries"), {
+      mode: "replay",
+    });
+  }
+  if (config.recordTo) {
+    return new RecordedSummarizerPort(inner, new FileSummaryStore(config.recordTo + ".summaries"), {
+      mode: "record",
+    });
   }
   return inner;
 }

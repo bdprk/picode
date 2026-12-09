@@ -18,6 +18,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { AgentEvent } from "../../core/events.js";
+import { stableStringify } from "../../core/replay-key.js";
 import type { Observation, ToolIntent } from "../../core/types.js";
 import type { ToolPort } from "../../runtime/ports.js";
 
@@ -39,12 +40,6 @@ interface ObservationStore {
   put(key: string, entry: RecordedObservation): Promise<void>;
 }
 
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
-  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
-  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`).join(",")}}`;
-}
 
 export function toolCallKey(name: string, args: unknown, occurrence: number): string {
   return `${name}:${stableStringify(args ?? {})}#${occurrence}`;
