@@ -47,6 +47,7 @@ prompt construction and the evaluator comparable across harness changes.
 - A golden breaks when the prompt, tool schemas, or assembly changes. That
   failure is the regression signal; re-record with `--record` and commit the
   three files.
+- A replay must mirror the non-model switches of the recording (`--context-window`, `--no-offload`): those change the assembled context, and a mismatch is a legitimate miss. Observed while building this: a replay without the mirrored window/offload missed at call #3, and before the reviewer layer was recorded it missed at the first review (call #23).
 - Goldens are in the repository (about 15 KB per small run). Keep them small and
   targeted; do not record hour-long runs for CI.
 - A replay is not proof that the code works — acceptance results are replayed,
