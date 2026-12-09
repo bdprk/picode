@@ -160,7 +160,17 @@ test("contract_revise records a reason and reseals", async () => {
   const h = harness({
     script: [
       { kind: "tool", name: "contract_set", args: { requirement: "fix it", criteria } },
-      { kind: "tool", name: "contract_revise", args: { reason: "criterion was ambiguous", criteria: [{ id: "c1", check: "npm run test:unit", expect: "exit 0" }] } },
+      {
+        kind: "tool",
+        name: "contract_revise",
+        args: {
+          reason: "add a unit-test check alongside the original",
+          criteria: [
+            { id: "c1", check: "npm test", expect: "exit 0" },
+            { id: "c2", check: "npm run test:unit", expect: "exit 0" },
+          ],
+        },
+      },
       { kind: "respond", text: "done" },
     ],
   });
@@ -168,12 +178,12 @@ test("contract_revise records a reason and reseals", async () => {
   await h.session.prompt("fix it");
   const revised = h.log.all().filter((event) => event.type === "contract_revised");
   assert.equal(revised.length, 1);
-  assert.ok((revised[0]?.reason ?? "").includes("ambiguous"));
+  assert.ok((revised[0]?.reason ?? "").includes("add a unit-test check"));
 
   const contracts = h.log.all().filter((event) => event.type === "contract_recorded");
   assert.equal(contracts.length, 2);
   const latest = contracts[1]?.type === "contract_recorded" ? (contracts[1].contract as { criteria: Array<{ check: string }> }) : null;
-  assert.equal(latest?.criteria[0]?.check, "npm run test:unit");
+  assert.deepEqual(latest?.criteria.map((criterion) => criterion.check), ["npm test", "npm run test:unit"]);
 });
 
 test("contract_revise without a reason is rejected", async () => {
@@ -187,4 +197,44 @@ test("contract_revise without a reason is rejected", async () => {
 
   await h.session.prompt("fix it");
   assert.equal(h.log.all().filter((event) => event.type === "contract_revised").length, 0);
+});
+
+test("a revision that removes or changes a criterion is rejected", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: { requirement: "fix it", criteria } },
+      {
+        kind: "tool",
+        name: "contract_revise",
+        args: { reason: "make it easier", criteria: [{ id: "c1", check: "node -e \"process.exit(0)\"", expect: "exit 0" }] },
+      },
+      { kind: "respond", text: "done" },
+    ],
+  });
+
+  await h.session.prompt("fix it");
+  assert.equal(h.log.all().filter((event) => event.type === "contract_revised").length, 0);
+  const contracts = h.log.all().filter((event) => event.type === "contract_recorded");
+  assert.equal(contracts.length, 1, "the original contract must survive");
+});
+
+test("handoff reports contract revisions with their reason", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: { requirement: "fix it", criteria } },
+      {
+        kind: "tool",
+        name: "contract_revise",
+        args: {
+          reason: "add a regression check",
+          criteria: [...criteria, { id: "c2", check: "npm run test:unit", expect: "exit 0" }],
+        },
+      },
+      { kind: "respond", text: "done" },
+    ],
+  });
+  await h.session.prompt("fix it");
+  const handoff = h.session.handoff();
+  assert.ok(handoff.includes("Contract revisions: 1"));
+  assert.ok(handoff.includes("add a regression check"));
 });

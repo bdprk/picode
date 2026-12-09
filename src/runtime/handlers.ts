@@ -168,6 +168,21 @@ export class ContractHandler implements ToolHandler {
       return fail(intent.name, `revision rejected: ${validation.errors.join("; ")}`, "E_CONTRACT");
     }
 
+    // Criteria are append-only. A revision may add checks, never remove one or
+    // change its command: otherwise "make the tests pass" degenerates into
+    // "rewrite the tests". This is what stopped a model from weakening an
+    // unsatisfiable task into a green one.
+    for (const original of current.criteria) {
+      const kept = merged.criteria.find((criterion) => criterion.id === original.id);
+      if (!kept || kept.check !== original.check || kept.expect !== original.expect) {
+        return fail(
+          intent.name,
+          `revision rejected: criterion ${original.id} cannot be removed or changed; revisions may only add criteria`,
+          "E_CONTRACT",
+        );
+      }
+    }
+
     const resealed = sealContract({
       ...merged,
       initialExpectation: current.initialExpectation,

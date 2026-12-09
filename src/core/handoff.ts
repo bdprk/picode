@@ -65,6 +65,13 @@ export function buildHandoff(
     if (ledger.lastGreenCommit) lines.push(`Last green commit: ${ledger.lastGreenCommit}`);
   }
 
+  const revisions = events.filter((event) => event.type === "contract_revised");
+  if (revisions.length > 0) {
+    lines.push("", `Contract revisions: ${revisions.length}`);
+    const last = revisions[revisions.length - 1];
+    if (last?.type === "contract_revised") lines.push(`- last reason: ${last.reason}`);
+  }
+
   const rollbacks = events.filter((event) => event.type === "rollback_performed");
   if (rollbacks.length > 0) {
     lines.push("", `Rollbacks: ${rollbacks.length} (last ${rollbacks[rollbacks.length - 1]?.sha.slice(0, 8)})`);

@@ -59,7 +59,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 ```bash
 npm install
-npm test                  # 298 tests
+npm test                  # 300 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -161,7 +161,8 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Acceptance integrity
 
-- **Sealed** — digest over requirement + criteria at Gate 0.
+- **Sealed** — digest over requirement + criteria at Gate 0; criteria are
+  append-only, so a revision can add checks but never remove or weaken one.
 - **Red-first** — the first run must fail, or `initialExpectation: "na"` with a
   written reason. A refactor declares why; a fix does not get to skip.
 - **Frozen paths** — `frozenPaths` (e.g. `acceptance/`) need a revision event.
@@ -170,7 +171,7 @@ reviewer is treated as an infrastructure fault: the run stops with
 
 ## Status
 
-- 298 tests pass; `tsc --noEmit` clean.
+- 300 tests pass; `tsc --noEmit` clean.
 - `demo:repo` runs the full loop in a real git repository: red, repair, green,
   WIP + green checkpoints, and a correct source file on disk.
 - The pi-ai adapter is exercised end to end through pi-ai's own stream
