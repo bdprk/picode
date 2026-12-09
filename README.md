@@ -144,14 +144,14 @@ Model: `group/baidu-first-rotate`, six tasks, one run each:
 
 ```
 fix-off-by-one                complete  9 iters
-fix-exports-typo              partial  40 iters   (edited the wrong file)
+fix-exports-typo              complete 28 iters
 long-context-with-constraint  complete  2 iters
 blocked-then-park             partial  40 iters   (correctly refused a false green)
-rename-export-across-files    partial  40 iters
+rename-export-across-files    partial  40 iters   (fast model loses track of call sites)
 fix-failing-node-test         complete  5 iters
 ```
 
-3/6 completed. The failures are honest: the harness refused to report `complete`
+4/6 completed. The failures are honest: the harness refused to report `complete`
 where acceptance had not passed. This is a fast model, not the strongest one
 available; the baseline exists to compare harness changes, not to flatter the
 model.
