@@ -349,5 +349,7 @@ compacting golden is the replayable one: four swaps, then the recorded
 overflow refusal. A *complete* compacting run was observed once (attempt 10)
 but is not replayable; capturing that combination remains open.
 
-Negative check: adding a phrase to the task prompt makes the same golden fail at
-call 1 with `replay_miss`, so the CI gate is sensitive rather than vacuous.
+Negative check: adding a phrase to the task prompt makes either golden fail at
+call 1 with `replay_miss` — verified for the example golden and for the
+compacting golden (16 recorded decisions), so both CI gates are sensitive
+rather than vacuous.

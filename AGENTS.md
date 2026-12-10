@@ -44,8 +44,13 @@ npm test              # all tests
 npm run typecheck     # tsc --noEmit
 npm run verify        # typecheck + tests + demo:pi
 npm run demo:pi       # full run on the real pi-ai adapter, faux provider
+npm run replay:golden     # offline replay: example golden, no provider
+npm run replay:compacting # offline replay: four swaps + recorded overflow refusal
 npx tsx src/eval/run.ts --json   # eval baseline, machine-readable
 ```
+
+For driving the built binary the way a user does, use the project verification
+skill at `.cursor/skills/verify-picode/` (doctor, drive, evidence).
 
 ## Rules that are enforced, not suggested
 
