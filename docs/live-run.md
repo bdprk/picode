@@ -342,12 +342,16 @@ complete, 1/1 acceptance, 9 iterations, no provider call.
   `docs/goldens/compacting.jsonl`, and CI asserts it.
 - Attempt 13 (same settings): 40 iterations, six repeated contract_set calls, 0
   compactions — another outlier.
+- Attempt 14 (20K window): after 19 tool calls and four repeated contract_set
+  calls with no compaction, the recording was stopped. The gateway was in the
+  same flailing mode as attempts 11 and 13; more spend would not have produced
+  a transcript worth keeping.
 
-Thirteen real attempts now. Two of the last four compacted normally; the gateway
-rotates backends, and a run can also flail for its whole budget. The shipped
-compacting golden is the replayable one: four swaps, then the recorded
-overflow refusal. A *complete* compacting run was observed once (attempt 10)
-but is not replayable; capturing that combination remains open.
+Fourteen attempts now, one of them stopped early. Two of the last five compacted
+normally; the gateway rotates backends, and a run can also flail for its whole
+budget. The shipped compacting golden is the replayable one: four swaps, then
+the recorded overflow refusal. A *complete* compacting run was observed once
+(attempt 10) but is not replayable; capturing that combination remains open.
 
 Negative check: adding a phrase to the task prompt makes either golden fail at
 call 1 with `replay_miss` — verified for the example golden and for the

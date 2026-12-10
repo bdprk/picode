@@ -84,6 +84,7 @@ npm run cli               # <text> | /compact | /status | /eval | /handoff | /ro
 npm run verify            # typecheck + tests + the pi-adapter demo
 npm run replay:golden     # replay the shipped five-layer golden: no provider, no tools, no shell
 npm run replay:compacting # replay four committed swaps + the recorded overflow refusal
+bash .cursor/skills/verify-picode/scripts/drive-golden.sh  # drive the built binary; evidence under verification/
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
 # or install the CLI and use it directly:
