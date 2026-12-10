@@ -69,6 +69,7 @@ If a row has no test, it is a wish, not a guarantee.
 | Only `pi-ai` is used; no vendor loop, compaction, or session store | `adapters/pi/*` | `layering.test.ts`, `pi-golden.test.ts` |
 | Real decisions, tool observations (with handler events), command results, summariser outputs, and reviewer verdicts record and replay deterministically; a miss is an error at every layer | `adapters/replay/*` | `replay.test.ts` |
 | A compacting transcript replays offline with identical sidecar names; the checkpoint prints the name, and the reviewer key ignores the sidecar's workspace directory | `adapters/fs/sidecar-store.ts`, `core/compaction/view.ts`, `adapters/replay/recorded-reviewer.ts` | `adapters.test.ts`, `replay.test.ts`, `scripts/replay-compacting*.sh` |
+| A real-repo transcript replays from its recorded project map, byte-identical (CRLF kept by `-text`) | `adapters/fs/project-map.ts`, `core/compaction/view.ts` | `scripts/replay-realrepo-debug.sh`, `.gitattributes` |
 | Replay needs no provider credentials and no provider config | `src/main.ts` replay gate | proven with an empty `HOME` and no keys (docs/live-run.md) |
 | Layers only import inward; core has no node builtins | directory layout | `layering.test.ts` |
 | CLI options are strict: unknown flags, bad values, and `--record`+`--replay` are usage errors | `src/main.ts` `parseArgs` | `main-args.test.ts` |

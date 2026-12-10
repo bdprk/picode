@@ -36,6 +36,7 @@
     "replay:golden": "bash scripts/replay-golden.sh",
     "replay:compacting": "bash scripts/replay-compacting.sh",
     "replay:compacting-complete": "bash scripts/replay-compacting-complete.sh",
+    "replay:realrepo": "bash scripts/replay-realrepo-debug.sh",
     "replay:negative": "bash scripts/replay-negative.sh",
     "replay:installed": "bash scripts/replay-installed.sh"
   },

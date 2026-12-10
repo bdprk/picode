@@ -194,6 +194,25 @@ turns reading (repo map, handler, acceptance, replay key) and used
 takes, not a fixture: npm-installed binary, real TypeScript repo, real test
 suite, independent reviewer.
 
+The same seeded clone was run again with pressure: `--context-window 18000
+--no-offload`, recording every layer. This time:
+
+```
+Status: complete
+Acceptance: 3/3 passed
+iterations: 17
+compactions: 1
+diff: src/core/replay-key.ts, 1 line
+```
+
+A real-repository journey that compacts and still finishes. The recording
+replays offline (`scripts/replay-realrepo-debug.sh`) and ships as
+`docs/goldens/realrepo-debug.jsonl`. The replay workspace is not the original
+checkout: recorded tool observations and commands are re-appended, and the
+only live dependency is the project map. It must be the exact recorded bytes —
+`AGENTS.md`'s first 2500 chars with CRLF — which the `-text` attribute keeps in
+the seed.
+
 ## Golden transcript: record once, replay offline (real provider)
 
 Date: 2026-12-09. Same rotation model and gateway as above.

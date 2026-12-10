@@ -26,8 +26,8 @@ compaction:
 picode "<task>" --cwd <repo> --context-window 18000 --no-offload
 ```
 
-The shipped compacting goldens record two journeys: the refusal and a complete
-run. Refusal (four swaps, then `context_budget`):
+The shipped compacting goldens record three journeys. Refusal (four swaps,
+then `context_budget`):
 
 ```bash
 PICODE_EXPECT_EXIT=1 bash .cursor/skills/verify-picode/scripts/drive-golden.sh \
@@ -40,6 +40,12 @@ Complete (five swaps, 2/2 acceptance, reviewer verdict, 17 turns):
 
 ```bash
 bash scripts/replay-compacting-complete.sh
+```
+
+Real repository (this project's 91-file clone, one seeded bug, one swap, 3/3):
+
+```bash
+bash scripts/replay-realrepo-debug.sh
 ```
 
 ## Driving it with the helper
@@ -58,8 +64,11 @@ sidecar name printed by the checkpoint.
 ## Gotchas
 
 - Without the recorded switches (`--context-window 18000 --no-offload` for the
-  refusal, `--context-window 12000 --no-offload` for the complete run) the
-  replay misses at the first decision.
+  refusal and the real-repo run, `--context-window 12000 --no-offload` for the
+  complete run) the replay misses at the first decision.
+- The real-repo replay depends on the recorded project map: the seed's
+  `AGENTS.md` must stay byte-identical (CRLF, kept by `-text` in
+  `.gitattributes`); do not reformat it.
 - Sidecar names are content hashes, not timestamps. Never assert a literal
   name; assert the file count and the `history-` prefix.
 - The compacting transcript replays summaries from the recording; a real

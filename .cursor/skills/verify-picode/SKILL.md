@@ -59,6 +59,9 @@ PICODE_EXPECT_EXIT=1 bash .cursor/skills/verify-picode/scripts/drive-golden.sh \
 # reviewer verdict, 17 turns.
 bash scripts/replay-compacting-complete.sh
 
+# A recorded run on this project's own clone: one seeded bug, one swap, 3/3.
+bash scripts/replay-realrepo-debug.sh
+
 # Manual /compact end to end, offline: a log rebuilt from the compacting
 # golden's first frozen slice, replayed against its recorded summaries.
 bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh

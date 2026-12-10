@@ -87,6 +87,7 @@ npm run verify            # typecheck + tests + the pi-adapter demo
 npm run replay:golden     # replay the shipped five-layer golden: no provider, no tools, no shell
 npm run replay:compacting # replay four committed swaps + the recorded overflow refusal
 npm run replay:compacting-complete # five swaps, 2/2 acceptance, reviewer verdict, 17 turns
+npm run replay:realrepo   # this repo's 91-file clone: one seeded bug, one swap, 3/3
 bash .cursor/skills/verify-picode/scripts/drive-golden.sh  # drive the built binary; evidence under verification/
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
@@ -310,6 +311,14 @@ to lose the sidecar's workspace directory first — the recording and the replay
 run in different roots, and the absolute path made the verdict miss even though
 every other event matched. The key keeps the content-addressed file name.
 
+A third tape comes from the product path. A disposable clone of this repository
+(91 files, 384 tests) was seeded with one regression; the installed CLI found
+the one-line bug, fixed it, and completed through a compaction swap in 17 turns
+with 3/3 acceptance. `docs/goldens/realrepo-debug.jsonl` replays it offline.
+Because replay re-appends recorded observations, the seed only needs the
+recorded project map (`AGENTS.md`, byte-identical including its CRLF), not the
+original checkout.
+
 ## Repository map
 
 `core/repo-map.ts` extracts exports, imports, and top-level symbols with line
@@ -408,16 +417,17 @@ count.
   scanning, not by parsing.
 - The real-provider baseline is six tasks on one fast model, one run each.
   Numbers move between runs, so it is a regression yardstick, not a benchmark.
-- The complete compacting transcript runs on a small fixture repository (three
-  spec files, one bug); a larger real-repository journey in one tape is not
-  recorded yet. The overflow golden covers the refusal path.
+- The complete compacting transcript runs on a three-file fixture; the
+  real-repo tape is one seeded regression on this project's clone, replayed
+  from its recorded project map rather than the original checkout. Neither is
+  a general benchmark.
 - Automatic rollback is conservative: it restores the last green checkpoint at
   most once per run, after repeated acceptance failures.
 
 ## Next steps
 
-1. Record a complete compacting journey on a larger, real repository (the
-   current one is a three-file fixture) and a second refusal shape.
+1. Record another real-repo journey whose replay workspace is the faithful
+   tree (and a second language), keeping the three tapes as the regression gate.
 2. A tree-sitter extractor for accurate multi-language indexing: symbol-aware
    editing is regex/brace based today, which is exact for the supported forms
    and blind beyond them.

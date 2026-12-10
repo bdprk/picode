@@ -50,14 +50,18 @@ prompt construction and the evaluator comparable across harness changes.
   execution. The reviewer and summarizer keys must strip `toolCallId`; it
   embeds the session id. CI replays it on every push; one added word fails it
   at call 1 with `replay_miss`.
-- Compacting transcripts replay too. Two are shipped: four swaps then the
-  recorded `context_budget` refusal, and a complete run with five swaps, 2/2
-  acceptance and the reviewer verdict in 17 turns. Runtime identities had to
-  leave the keys, not the text the model reads: the sidecar name is a digest of
-  the frozen events (volatile fields stripped), the checkpoint prints that
-  basename instead of an absolute timestamped path, and the reviewer key keeps
-  the sidecar name but drops its workspace directory. CI runs both after the
-  example golden, on Linux and Windows.
+- Compacting transcripts replay too. Three are shipped: four swaps then the
+  recorded `context_budget` refusal, a complete run with five swaps, 2/2
+  acceptance and the reviewer verdict in 17 turns, and a debug run on this
+  repository's own 91-file clone (one seeded regression, one swap, 3/3, 17
+  turns). Runtime identities had to leave the keys, not the text the model
+  reads: the sidecar name is a digest of the frozen events (volatile fields
+  stripped), the checkpoint prints that basename instead of an absolute
+  timestamped path, and the reviewer key keeps the sidecar name but drops its
+  workspace directory. The real-repo tape also needs its recorded project map:
+  assembly reads `AGENTS.md` from disk, so the replay seed carries the exact
+  bytes (CRLF included, kept by a `-text` attribute). CI runs all of them after
+  the example golden, on Linux and Windows.
 - A golden breaks when the prompt, tool schemas, or assembly changes. That
   failure is the regression signal; re-record with `--record` and commit the
   family (`<file>{,.tools,.commands,.summaries,.reviews}`; layers that did not

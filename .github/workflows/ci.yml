@@ -30,6 +30,9 @@ jobs:
       # reviewer verdict replays offline in 17 turns. This is the flagship
       # transcript: compaction, acceptance, and review in one recorded journey.
       - run: npm run replay:compacting-complete
+      # A live run on this project's own 91-file clone: one seeded regression,
+      # one committed swap, 3/3 acceptance, the fix in a single source line.
+      - run: npm run replay:realrepo
       # A changed prompt must miss at call 1. If a modified task still replays,
       # the decision key stopped discriminating and the gate is vacuous.
       - run: npm run replay:negative
@@ -63,6 +66,8 @@ jobs:
       - run: bash scripts/replay-compacting.sh
         shell: bash
       - run: bash scripts/replay-compacting-complete.sh
+        shell: bash
+      - run: bash scripts/replay-realrepo-debug.sh
         shell: bash
       - run: bash scripts/replay-negative.sh
         shell: bash
