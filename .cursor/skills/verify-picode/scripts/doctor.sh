@@ -38,7 +38,7 @@ for seed in docs/goldens/seed/math.cjs docs/goldens/seed/math.test.cjs; do
     exit 1
   fi
 done
-for optional in docs/goldens/compacting.jsonl docs/goldens/seed/compacting/docs/spec1.md; do
+for optional in docs/goldens/compacting.jsonl docs/goldens/seed/compacting/docs/spec1.md docs/goldens/compacting-complete.jsonl docs/goldens/seed/compacting-complete/docs/spec1.md; do
   if [ -f "$ROOT/$optional" ]; then
     echo "ok   compacting asset: $optional"
   else

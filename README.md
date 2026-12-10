@@ -86,6 +86,7 @@ npm run cli               # <text> | /compact | /status | /eval | /handoff | /ro
 npm run verify            # typecheck + tests + the pi-adapter demo
 npm run replay:golden     # replay the shipped five-layer golden: no provider, no tools, no shell
 npm run replay:compacting # replay four committed swaps + the recorded overflow refusal
+npm run replay:compacting-complete # five swaps, 2/2 acceptance, reviewer verdict, 17 turns
 bash .cursor/skills/verify-picode/scripts/drive-golden.sh  # drive the built binary; evidence under verification/
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
@@ -280,6 +281,13 @@ replays four committed swaps offline and then the recorded `context_budget`
 refusal (18K window, two 20KB+ reads); CI asserts the exit code, the swap
 count, and the absence of `replay_miss`.
 
+The flagship transcript goes further: `docs/goldens/compacting-complete.jsonl`
+is a complete run through five committed swaps, 2/2 acceptance, and the
+reviewer verdict, replayed offline in the same 17 turns. Its reviewer key had
+to lose the sidecar's workspace directory first — the recording and the replay
+run in different roots, and the absolute path made the verdict miss even though
+every other event matched. The key keeps the content-addressed file name.
+
 ## Repository map
 
 `core/repo-map.ts` extracts exports, imports, and top-level symbols with line
@@ -378,20 +386,16 @@ count.
   scanning, not by parsing.
 - The real-provider baseline is six tasks on one fast model, one run each.
   Numbers move between runs, so it is a regression yardstick, not a benchmark.
-- No single transcript combines a *complete* compacting run with reviewer
-  verdicts. The shipped compacting golden replays four committed swaps and then
-  the recorded `context_budget` refusal; one live run did complete with three
-  compactions, but its recording predates the deterministic sidecar names and
-  cannot replay. The reviewer layer is covered by the example golden and its
-  own tests; the attempts are in docs/live-run.md.
+- The complete compacting transcript runs on a small fixture repository (three
+  spec files, one bug); a larger real-repository journey in one tape is not
+  recorded yet. The overflow golden covers the refusal path.
 - Automatic rollback is conservative: it restores the last green checkpoint at
   most once per run, after repeated acceptance failures.
 
 ## Next steps
 
-1. Capture one five-layer transcript that compacts *and* completes with a
-   reviewer verdict, now that sidecar names are deterministic; keep the two
-   shipped goldens as the regression gate meanwhile.
+1. Record a complete compacting journey on a larger, real repository (the
+   current one is a three-file fixture) and a second refusal shape.
 2. A tree-sitter extractor for accurate multi-language indexing: symbol-aware
    editing is regex/brace based today, which is exact for the supported forms
    and blind beyond them.

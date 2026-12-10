@@ -26,7 +26,8 @@ compaction:
 picode "<task>" --cwd <repo> --context-window 18000 --no-offload
 ```
 
-The shipped compacting golden records exactly this journey:
+The shipped compacting goldens record two journeys: the refusal and a complete
+run. Refusal (four swaps, then `context_budget`):
 
 ```bash
 PICODE_EXPECT_EXIT=1 bash .cursor/skills/verify-picode/scripts/drive-golden.sh \
@@ -35,21 +36,30 @@ PICODE_EXPECT_EXIT=1 bash .cursor/skills/verify-picode/scripts/drive-golden.sh \
   --context-window 18000 --no-offload
 ```
 
+Complete (five swaps, 2/2 acceptance, reviewer verdict, 17 turns):
+
+```bash
+bash scripts/replay-compacting-complete.sh
+```
+
 ## Driving it with the helper
 
-Expected evidence (`verification/evidence/<UTC>/replay.txt`): exit 1 by design;
-`Status: failed`; `Failure: context_budget`; `Compactions: 4`; the
-`--- outcome ---` JSON reports `"compactions": 4`; the run's
-`.agent/run.jsonl` has four `compaction_committed` events; the evidence's
-`.agent/history` listing shows four `history-<digest>.jsonl` files; no
-`replay_miss`. The refusal is the recorded end state: four checkpoints were
-committed and the newest slice still did not fit the 18K window, so the loop
-refused to send rather than overflow.
+Refusal evidence (`verification/evidence/<UTC>/replay.txt`): exit 1 by design;
+`Status: failed`; `Failure: context_budget`; `Compactions: 4`; four
+`compaction_committed` events; four sidecars; no `replay_miss`. Four
+checkpoints were committed and the newest slice still did not fit the 18K
+window, so the loop refused to send rather than overflow.
+
+Complete evidence: exit 0; `Status: complete`; `Acceptance: 2/2 passed`;
+`Compactions: 5`; `"iterations": 17`; five swaps and the reviewer verdict, all
+from the recording. The live run behind it also used `history_recover` on the
+sidecar name printed by the checkpoint.
 
 ## Gotchas
 
-- Without `--context-window 18000 --no-offload` the run takes a different path
-  and the replay misses at the first decision.
+- Without the recorded switches (`--context-window 18000 --no-offload` for the
+  refusal, `--context-window 12000 --no-offload` for the complete run) the
+  replay misses at the first decision.
 - Sidecar names are content hashes, not timestamps. Never assert a literal
   name; assert the file count and the `history-` prefix.
 - The compacting transcript replays summaries from the recording; a real

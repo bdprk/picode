@@ -55,6 +55,10 @@ PICODE_EXPECT_EXIT=1 bash .cursor/skills/verify-picode/scripts/drive-golden.sh \
   "$(cat .cursor/skills/verify-picode/scripts/compacting-task.txt)" \
   --context-window 18000 --no-offload
 
+# The complete compacting golden: five committed swaps, 2/2 acceptance, the
+# reviewer verdict, 17 turns.
+bash scripts/replay-compacting-complete.sh
+
 # Manual /compact end to end, offline: a log rebuilt from the compacting
 # golden's first frozen slice, replayed against its recorded summaries.
 bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh

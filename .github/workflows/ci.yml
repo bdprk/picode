@@ -26,6 +26,10 @@ jobs:
       # recorded context_budget refusal. Its script asserts the refusal, the
       # swap count, and the absence of replay_miss.
       - run: npm run replay:compacting
+      # A complete run through five committed swaps, 2/2 acceptance, and the
+      # reviewer verdict replays offline in 17 turns. This is the flagship
+      # transcript: compaction, acceptance, and review in one recorded journey.
+      - run: npm run replay:compacting-complete
       # The manual /compact command is driven end to end offline: a fixture log
       # rebuilt from the compacting golden's first frozen slice, replayed
       # against its recorded summaries. Asserts watermark, commit, and sidecar.
@@ -49,6 +53,8 @@ jobs:
       - run: bash scripts/replay-golden.sh
         shell: bash
       - run: bash scripts/replay-compacting.sh
+        shell: bash
+      - run: bash scripts/replay-compacting-complete.sh
         shell: bash
       - run: bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
         shell: bash

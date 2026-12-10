@@ -24,6 +24,7 @@ fi
 
 SEED="$ROOT/docs/goldens/seed"
 case "$GOLDEN_REL" in
+  *compacting-complete*) SEED="$ROOT/docs/goldens/seed/compacting-complete" ;;
   *compacting*) SEED="$ROOT/docs/goldens/seed/compacting" ;;
 esac
 if [ ! -d "$SEED" ]; then

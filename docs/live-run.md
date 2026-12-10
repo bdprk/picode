@@ -303,10 +303,8 @@ both replays, and the offline manual `/compact` drive under Git Bash. Both
 jobs were green on `0158e50`; the Windows job is the one that exercises CRLF,
 path separators, and MSYS argument rewriting.
 
-A compacting transcript that replays is now captured (below). The one case
-still uncaptured is a *complete* compacting run with reviewer verdicts in the
-same transcript; the shipped compacting recording ends in a controlled
-`context_budget` refusal.
+Both compacting shapes are now captured and replay: the overflow refusal and a
+*complete* run with the reviewer verdict in the same transcript (below).
 
 The installed `dist/` binary replays the same shipped golden as well:
 complete, 1/1 acceptance, 9 iterations, no provider call.
@@ -389,11 +387,26 @@ a new run seal again (`handlers.test.ts`).
   task that demands two full reads: each fold drops text the model insists on
   re-reading.
 
-Fifteen attempts now, two stopped early. Two of the last five compacted
-normally; the gateway rotates backends, and a run can also flail for its whole
-budget. The shipped compacting golden is the replayable one: four swaps, then
-the recorded overflow refusal. A *complete* compacting run was observed once
-(attempt 10) but is not replayable; capturing that combination remains open.
+- Attempt 16 (three 12 KB specs, 12K window): the run completed with 2/2
+  acceptance, five committed swaps, the reviewer verdict, and 17 iterations.
+  It also called `history_recover` on the deterministic sidecar name — the
+  first live run to read a checkpoint back through the sandwich pointer. The
+  replay reproduced all five swaps and acceptance, then missed at the review:
+  the reviewer key hashed the compaction event's *absolute* sidecar path, and
+  the replay runs under a different workspace root.
+- Attempt 17 (same): the gateway produced a different trajectory and the run
+  failed `context_budget` after six swaps; not used.
+
+The reviewer key now keeps only the sidecar file name (content-addressed),
+dropping the workspace directory. Migrating attempt 16's stored verdict to the
+corrected key — same verdict, same events, recomputed key — made the recording
+replay exactly: complete, 2/2, five swaps, reviewer verdict, 17 turns, no
+`replay_miss`. It ships as `docs/goldens/compacting-complete.jsonl`; CI replays
+it on Linux and Windows beside the overflow golden.
+
+Seventeen attempts now, two stopped early. The gateway rotates backends, and a
+run can also flail for its whole budget; the compacting goldens are the two
+shapes that replay: the overflow refusal and the complete journey with review.
 
 Negative check: adding a phrase to the task prompt makes either golden fail at
 call 1 with `replay_miss` — verified for the example golden and for the

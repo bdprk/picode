@@ -17,7 +17,8 @@
     "agent": "tsx src/main.ts",
     "prepack": "npm run build",
     "replay:golden": "bash scripts/replay-golden.sh",
-    "replay:compacting": "bash scripts/replay-compacting.sh"
+    "replay:compacting": "bash scripts/replay-compacting.sh",
+    "replay:compacting-complete": "bash scripts/replay-compacting-complete.sh"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
