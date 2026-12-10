@@ -24,6 +24,12 @@ picode "/compact keep the API notes" --cwd <repo>
 
 ## Driving it
 
+Status: the recognizer and the service path are unit-tested
+(`test/command.test.ts`, `test/compaction.test.ts`); an end-to-end drive
+through the binary needs a provider and has not been recorded here yet. When
+driving it, capture the printed outcome, the exit code, and the new
+`compaction_committed`/sidecar entries.
+
 A fresh workspace with no log is the cheap empty-log journey; it needs a
 provider because the session is built (and can summarise) even when the answer
 is "nothing":
