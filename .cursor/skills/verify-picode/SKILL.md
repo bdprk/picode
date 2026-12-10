@@ -55,7 +55,11 @@ PICODE_EXPECT_EXIT=1 bash .cursor/skills/verify-picode/scripts/drive-golden.sh \
   "$(cat .cursor/skills/verify-picode/scripts/compacting-task.txt)" \
   --context-window 18000 --no-offload
 
-# Manual compaction (provider required; see features/manual-compact.md).
+# Manual /compact end to end, offline: a log rebuilt from the compacting
+# golden's first frozen slice, replayed against its recorded summaries.
+bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
+
+# Manual compaction on a live workspace (provider required; see features/manual-compact.md).
 node dist/main.js "/compact keep the failing parse test" --cwd <repo>
 ```
 

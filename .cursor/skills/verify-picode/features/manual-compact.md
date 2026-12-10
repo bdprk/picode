@@ -24,37 +24,41 @@ picode "/compact keep the API notes" --cwd <repo>
 
 ## Driving it
 
-Status: the recognizer and the service path are unit-tested
-(`test/command.test.ts`, `test/compaction.test.ts`); an end-to-end drive
-through the binary needs a provider and has not been recorded here yet. When
-driving it, capture the printed outcome, the exit code, and the new
-`compaction_committed`/sidecar entries.
-
-A fresh workspace with no log is the cheap empty-log journey; it needs a
-provider because the session is built (and can summarise) even when the answer
-is "nothing":
+Offline proof through the binary:
 
 ```bash
-WORK="$(mktemp -d)"
-( cd "$WORK" && git init -q -b main )
-node dist/main.js "/compact" --cwd "$WORK"
-rm -rf "$WORK"
+bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
 ```
 
-Expected: `nothing to compact (no summarizable events in the frozen slice)`,
-exit 0.
+It rebuilds a log from the first frozen slice of the shipped compacting golden,
+replays that golden's recorded summaries, and runs `"/compact"` exactly as a
+user would. Expected evidence: `compacted up to seq 11`, exit 0, one
+`compaction_committed`, one `history-<digest>.jsonl` sidecar. The log is a
+fixture derived from the recording, not a live workspace; the command path,
+replay lookup, checkpoint commit, and sidecar write are the real ones.
 
-With a populated log: `compacted up to seq <N>`, exit 0, a new
-`compaction_committed` event in `.agent/run.jsonl`, and a
-`history-<digest>.jsonl` sidecar. When every shard fails:
-`nothing to compact (every shard failed (<first reason>))`, exit 1.
+A live workspace works the same way but needs a provider (the summariser is a
+real call):
+
+- Fresh log: `nothing to compact (no summarizable events in the frozen slice)`,
+  exit 0.
+- Populated log: `compacted up to seq <N>`, exit 0, a new
+  `compaction_committed` event in `.agent/run.jsonl`, and a
+  `history-<digest>.jsonl` sidecar.
+- Every shard failed: `nothing to compact (every shard failed (<first reason>))`,
+  exit 1.
 
 ## Gotchas
 
-- Requires a provider key / provider config (`PI_PROVIDER`, `PI_MODEL`), even
-  for the empty-log case; check `doctor.sh` first.
+- **Git Bash rewrites the argument**: `picode "/compact"` arrives as
+  `D:/DevTools/Git/compact` (MSYS path conversion). The parser accepts that
+  drive-letter form with trailing words as the focus, so the command still
+  works; `MSYS_NO_PATHCONV=1` also prevents the rewrite.
+- A live `/compact` needs a provider key / provider config (`PI_PROVIDER`,
+  `PI_MODEL`), even for the empty-log case; check `doctor.sh` first. The
+  replay-driven helper needs no credentials.
 - A prompt that merely contains the word compact is a task; only a prompt
-  starting with `/compact` is the command.
+  starting with `/compact` (or the MSYS drive-path form) is the command.
 - It refuses while another prompt is running (`session_busy`), which the
   one-shot CLI never is.
 - The 90s shard deadline applies; a slow provider makes the command slow rather

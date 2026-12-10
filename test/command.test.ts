@@ -23,6 +23,15 @@ test("a task that merely mentions compact is not the command", () => {
   assert.equal(parseManualCompact(""), null);
 });
 
+test("the Git Bash path-mangled form is still the command", () => {
+  // MSYS rewrites a leading "/" argument before Node sees it.
+  assert.deepEqual(parseManualCompact("D:/DevTools/Git/compact"), {});
+  assert.deepEqual(parseManualCompact("D:\\DevTools\\Git\\compact focus on tests"), {
+    focus: "focus on tests",
+  });
+  assert.equal(parseManualCompact("D:/DevTools/Git/compacted"), null);
+});
+
 test("the manual compact report distinguishes success, nothing, and failure", () => {
   assert.deepEqual(manualCompactReport({ compacted: true, frozenUpTo: 12 }, ""), {
     text: "compacted up to seq 12",

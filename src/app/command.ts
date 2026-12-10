@@ -13,12 +13,25 @@ export interface ManualCompact {
 /**
  * `/compact [focus]` — fold the workspace log into a checkpoint now.
  * Returns null when the prompt is a task, not this command.
+ *
+ * Git Bash (MSYS) rewrites a leading "/" argument into a Windows path before
+ * the process starts: `picode "/compact"` arrives as `D:/DevTools/Git/compact`.
+ * The drive-letter form is accepted too, with any trailing words as the focus,
+ * so the command works in the shell Windows users actually have.
  */
 export function parseManualCompact(prompt: string): ManualCompact | null {
-  const match = /^\/compact(?:\s+([\s\S]*))?$/.exec(prompt.trim());
-  if (!match) return null;
-  const focus = match[1]?.trim();
-  return focus ? { focus } : {};
+  const trimmed = prompt.trim();
+  const direct = /^\/compact(?:\s+([\s\S]*))?$/.exec(trimmed);
+  if (direct) {
+    const focus = direct[1]?.trim();
+    return focus ? { focus } : {};
+  }
+  const msys = /^[A-Za-z]:[\\/][\s\S]*[\\/]compact(?:\s+([\s\S]*))?$/.exec(trimmed);
+  if (msys) {
+    const focus = msys[1]?.trim();
+    return focus ? { focus } : {};
+  }
+  return null;
 }
 
 export interface ManualCompactReport {
