@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { FakeSummarizer } from "../src/adapters/fake/fake-summarizer.js";
 import { ScriptedRunner } from "../src/adapters/fake/in-memory-ports.js";
 import { denyDestructiveCommands, requireAcceptancePass, requireContractBeforeEdit } from "../src/core/guard.js";
+import type { AgentEvent } from "../src/core/events.js";
 import { harness, SMALL_MODEL, SMALL_POLICY, TEST_MODEL } from "./harness.js";
 
 const contract = {
@@ -40,6 +41,28 @@ test("an edit before the contract is refused in code, not by asking", async () =
   assert.equal(notes.length, 1);
   assert.ok((notes[0]?.text ?? "").includes("REFUSED contract_before_edit"));
   assert.equal(h.log.all().filter((event) => event.type === "contract_recorded").length, 1);
+});
+
+test("a second contract_set in one run is refused; the first seal stands", async () => {
+  const h = harness({
+    script: [
+      { kind: "tool", name: "contract_set", args: contract },
+      { kind: "tool", name: "contract_set", args: { ...contract, requirement: "do something easier" } },
+      { kind: "respond", text: "done" },
+    ],
+  });
+
+  const outcome = await h.session.prompt("fix it");
+  assert.equal(outcome.status, "complete");
+
+  const contracts = h.log.all().filter((event) => event.type === "contract_recorded");
+  assert.equal(contracts.length, 1, "the second seal must not be recorded");
+  const completions = h.log
+    .all()
+    .filter((event): event is Extract<AgentEvent, { type: "tool_completed" }> => event.type === "tool_completed" && event.name === "contract_set");
+  assert.equal(completions[0]?.status, "success");
+  assert.equal(completions[1]?.status, "error");
+  assert.ok((completions[1]?.output ?? "").includes("already sealed for this run"));
 });
 
 test("a destructive command never reaches execution", async () => {
