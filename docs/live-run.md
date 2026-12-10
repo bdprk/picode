@@ -306,6 +306,13 @@ same transcript; the shipped compacting recording ends in a controlled
 The installed `dist/` binary replays the same shipped golden as well:
 complete, 1/1 acceptance, 9 iterations, no provider call.
 
+Replay also needs no credentials: with an empty `HOME`/`USERPROFILE` and every
+provider key unset, both `replay:golden` and `replay:compacting` exit 0
+(verified 2026-12-10). The CLI builds a model object from the built-in catalog;
+the recorded model, tools, commands, summaries, and reviewer answer instead.
+The same two journeys are driven through `dist/main.js` by the project
+verification skill, with evidence under `verification/`.
+
 - 30K window, 27.2 KB + 18.5 KB specs, offload off: the second read needed
   17822 tokens against usable 15000. The emergency summariser returned nothing,
   so the loop refused to send the request. That refusal used to say only

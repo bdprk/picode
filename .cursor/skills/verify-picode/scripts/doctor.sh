@@ -41,7 +41,9 @@ done
 
 if [ -n "${PI_API_KEY:-}" ] || [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${OPENAI_API_KEY:-}" ] || [ -n "${DEEPSEEK_API_KEY:-}" ]; then
   echo "ok   provider key present (real runs and /compact available)"
+elif [ -f "${HOME:-/nonexistent}/.pi/agent/models.json" ] || [ -f "${HOME:-/nonexistent}/.pi/models.json" ] || [ -f "${USERPROFILE:-/nonexistent}/.pi/agent/models.json" ]; then
+  echo "ok   ~/.pi provider config present (real runs and /compact available)"
 else
-  echo "note no provider key in the environment; replay works offline, real runs and /compact do not"
+  echo "note no provider key or ~/.pi provider config; replay works offline, real runs and /compact do not"
 fi
 echo "doctor: this instance is worth driving"
