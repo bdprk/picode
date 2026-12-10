@@ -289,6 +289,15 @@ Exit 0. The first clean-clone attempt also caught a flaky wall-clock test
 (40 ms of tool time against a 10 ms budget); the margins were widened to
 250 ms / 1 ms so the assertion is not sensitive to timer noise.
 
+Correction (2026-12-10): those clean-clone runs were on Windows/Git Bash, so
+they did not exercise GitHub's Linux runner. Actions had actually been red: the
+sidecar escape test used a literal `C:/Windows/...` path, which is absolute on
+Windows but relative on Linux, so it resolved inside the store and surfaced
+ENOENT instead of the refusal under test. The test now builds the escaping
+absolute path from the temp root (`cd835fa`). The GitHub Actions run on that
+commit is green: npm ci, typecheck, 370 tests, build, `replay:golden`, and
+`replay:compacting`.
+
 A compacting transcript that replays is now captured (below). The one case
 still uncaptured is a *complete* compacting run with reviewer verdicts in the
 same transcript; the shipped compacting recording ends in a controlled

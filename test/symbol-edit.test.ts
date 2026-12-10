@@ -149,6 +149,39 @@ test("the edit tool replaces a block by symbol alone", async () => {
 
 });
 
+test("the edit tool replaces a typed class method by symbol", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "symbol-edit-"));
+  const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
+  const signal = new AbortController().signal;
+  await tools.execute(
+    {
+      name: "write",
+      arguments: {
+        path: "calc.ts",
+        content: "class Calc {\n  multiply(a: number, b: number): number {\n    return a + b;\n  }\n}\n",
+      },
+    },
+    signal,
+  );
+  const result = await tools.execute(
+    {
+      name: "edit",
+      arguments: {
+        path: "calc.ts",
+        symbol: "multiply",
+        newText: "  multiply(a: number, b: number): number {\n    return a * b;\n  }",
+      },
+    },
+    signal,
+  );
+  assert.equal(result.ok, true, result.output);
+  const reread = await tools.execute({ name: "read", arguments: { path: "calc.ts" } }, signal);
+  assert.equal(
+    reread.output,
+    "class Calc {\n  multiply(a: number, b: number): number {\n    return a * b;\n  }\n}\n",
+  );
+});
+
 test("editing an absent symbol is a reported miss, not a throw", async () => {
   const dir = await mkdtemp(join(tmpdir(), "symbol-edit-"));
   const tools = new WorkspaceTools({ root: dir, runner: new NodeCommandRunner(dir, { checkCommand }) });
