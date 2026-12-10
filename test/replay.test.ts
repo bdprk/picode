@@ -310,6 +310,36 @@ test("review verdicts record and replay keyed by events and result", async () =>
   await assert.rejects(() => replaying.review({ events, result: "different" }, signal), /replay_miss/);
 });
 
+test("review keys ignore the workspace directory in a sidecar pointer", async () => {
+  const { InMemoryVerdictStore, RecordedReviewerPort } = await import("../src/adapters/replay/recorded-reviewer.js");
+  const signal = new AbortController().signal;
+  const store = new InMemoryVerdictStore();
+  const verdict = { approved: true, issues: [] };
+
+  const recordedEvent = {
+    runId: "r",
+    seq: 4,
+    ts: 4,
+    type: "compaction_committed",
+    frozenUpTo: 9,
+    sidecarPath: "/tmp/recording/.agent/history/history-abc.jsonl",
+    shards: { intent_progress: "ok", code_errors: "ok", user_verbatim: "ok" },
+    summary: "checkpoint",
+  };
+  const recording = new RecordedReviewerPort({ async review() { return verdict; } }, store, { mode: "record" });
+  await recording.review({ events: [recordedEvent as never], result: "done" }, signal);
+
+  const replayEvent = {
+    ...recordedEvent,
+    runId: "other",
+    seq: 99,
+    ts: 99,
+    sidecarPath: "/home/replay/.agent/history/history-abc.jsonl",
+  };
+  const replaying = new RecordedReviewerPort({ async review() { throw new Error("no"); } }, store, { mode: "replay" });
+  assert.deepEqual(await replaying.review({ events: [replayEvent as never], result: "done" }, signal), verdict);
+});
+
 test("keys ignore toolCallIds that embed the session run id", async () => {
   const { InMemoryVerdictStore, RecordedReviewerPort } = await import("../src/adapters/replay/recorded-reviewer.js");
   const signal = new AbortController().signal;

@@ -78,6 +78,12 @@ function eventForKey(event: AgentEvent): string {
   delete shape["runId"];
   delete shape["durationMs"];
   delete shape["toolCallId"];
+  // The sidecar's directory is the workspace root, which differs between a
+  // recording and a replay; the content-addressed name is the stable part.
+  const sidecarPath = shape["sidecarPath"];
+  if (typeof sidecarPath === "string") {
+    shape["sidecarPath"] = sidecarPath.split(/[\\/]/).pop() ?? "";
+  }
   return JSON.stringify(shape);
 }
 
