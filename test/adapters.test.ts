@@ -163,6 +163,10 @@ test("sidecar read refuses paths outside its own directory", async () => {
   // A name that merely starts with two dots is inside the directory.
   await writeFile(join(dir, "history", "..notes.txt"), "odd name", "utf8");
   assert.equal((await store.read("..notes.txt")).trim(), "odd name");
+
+  if (process.platform === "win32") {
+    await assert.rejects(() => store.read("NUL"), /Windows device/);
+  }
 });
 
 test("read supports a line range so large files stay affordable", async () => {

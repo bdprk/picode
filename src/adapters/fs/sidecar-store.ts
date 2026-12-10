@@ -6,6 +6,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { stableStringify } from "../../core/replay-key.js";
 import type { SidecarStore } from "../../runtime/ports.js";
+import { hasWindowsDeviceName } from "./device-names.js";
 
 const VOLATILE_EVENT_FIELDS = ["seq", "ts", "runId", "durationMs", "toolCallId"] as const;
 
@@ -48,6 +49,9 @@ export class FileSidecarStore implements SidecarStore {
   }
 
   async read(path: string): Promise<string> {
+    if (process.platform === "win32" && hasWindowsDeviceName(path)) {
+      throw new Error("sidecar read refused: path names a Windows device");
+    }
     // Only files this store wrote may be read back. `history_recover` takes a
     // path from the model, so without this check it would be an arbitrary file
     // read primitive. `startsWith("..")` alone would also refuse a legitimate

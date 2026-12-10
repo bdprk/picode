@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { WorkspaceTools, workspacePathChecker } from "../src/adapters/fs/tools.js";
+import { hasWindowsDeviceName } from "../src/adapters/fs/device-names.js";
 import { NodeCommandRunner } from "../src/adapters/process/command-runner.js";
 import { checkCommand } from "../src/core/safety.js";
 
@@ -161,4 +162,22 @@ test("a whitespace-tolerant match that is not unique is refused", async () => {
   );
   assert.equal(result.ok, false);
   assert.equal(result.errorCode, "E_AMBIGUOUS");
+});
+
+test("Windows device names are recognised from any path segment", () => {
+  for (const path of ["CON", "con", "docs/NUL.txt", "src\\com1.rs", "AUX.", "lpt9 "]) {
+    assert.equal(hasWindowsDeviceName(path), true, path);
+  }
+  for (const path of ["nulify.ts", "con-artist.md", "auxiliary.txt", "console.ts"]) {
+    assert.equal(hasWindowsDeviceName(path), false, path);
+  }
+});
+
+test("a device-name read has a defined outcome on both platforms", async () => {
+  const { port } = await tools();
+  const result = await port.execute({ name: "read", arguments: { path: "CON" } }, signal);
+  assert.equal(result.ok, false);
+  if (process.platform === "win32") {
+    assert.ok(result.output.includes("device name"));
+  }
 });

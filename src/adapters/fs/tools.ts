@@ -11,6 +11,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Observation, ToolIntent } from "../../core/types.js";
 import { locateSymbolBlock } from "../../core/symbol-edit.js";
 import type { CommandRunner, ToolPort } from "../../runtime/ports.js";
+import { hasWindowsDeviceName } from "./device-names.js";
 
 export interface WorkspaceToolsOptions {
   root: string;
@@ -54,6 +55,9 @@ export class WorkspaceTools implements ToolPort {
 
   /** Resolve a tool path and refuse anything outside the workspace. */
   private resolveInside(path: string): { ok: true; absolute: string; relative: string } | { ok: false; reason: string } {
+    if (process.platform === "win32" && hasWindowsDeviceName(path)) {
+      return { ok: false, reason: `refusing a Windows device name: ${path}` };
+    }
     const absolute = isAbsolute(path) ? resolve(path) : resolve(this.root, path);
     const rel = relative(this.root, absolute);
     if (rel.startsWith("..") || (rel !== "" && rel.includes(`..${sep}`))) {
