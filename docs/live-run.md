@@ -298,6 +298,11 @@ absolute path from the temp root (`cd835fa`). The GitHub Actions run on that
 commit is green: npm ci, typecheck, 370 tests, build, `replay:golden`, and
 `replay:compacting`.
 
+The workflow now has a second `windows-latest` job that runs the same suite,
+both replays, and the offline manual `/compact` drive under Git Bash. Both
+jobs were green on `0158e50`; the Windows job is the one that exercises CRLF,
+path separators, and MSYS argument rewriting.
+
 A compacting transcript that replays is now captured (below). The one case
 still uncaptured is a *complete* compacting run with reviewer verdicts in the
 same transcript; the shipped compacting recording ends in a controlled
