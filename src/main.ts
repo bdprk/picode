@@ -152,8 +152,9 @@ async function main(): Promise<void> {
 // all. Only a live run (or a real compaction) requires a provider.
   if (!args.replayFrom && !hasRealModel()) {
     console.error(
-      "No provider key found. Set PI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or DEEPSEEK_API_KEY.\n" +
-        "Without a key you can still run: npm run demo:pi, or replay a recording with --replay <file>.",
+      "No provider found. Set PI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or DEEPSEEK_API_KEY,\n" +
+        "or configure a local provider in ~/.pi/agent/models.json.\n" +
+        "Offline: replay a recording with --replay <file>.",
     );
     process.exitCode = 1;
     return;

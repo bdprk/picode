@@ -4,6 +4,20 @@
   "private": true,
   "type": "module",
   "description": "Autonomous coding-agent harness for long tasks: recoverable compaction, acceptance integrity, worktree checkpoints",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bdprk/picode.git"
+  },
+  "homepage": "https://github.com/bdprk/picode#readme",
+  "keywords": [
+    "agent",
+    "coding",
+    "autonomous",
+    "compaction",
+    "cli",
+    "harness"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
