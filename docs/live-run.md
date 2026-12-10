@@ -311,7 +311,9 @@ complete, 1/1 acceptance, 9 iterations, no provider call. Re-verified after the
 record/replay and CLI changes with a freshly packed tarball (`npm pack`,
 `npm install -g`): `picode --version` reports 0.1.0, and the installed command
 replays the golden with no provider keys and an empty home — complete, 1/1, 9
-turns, exit 0.
+turns, exit 0. CI packs the tarball, installs it globally, and runs that same
+drive (`scripts/replay-installed.sh`) on Linux and Windows, so the artifact a
+user actually gets is exercised, not just the source.
 
 Replay also needs no credentials: with an empty `HOME`/`USERPROFILE` and every
 provider key unset, both `replay:golden` and `replay:compacting` exit 0

@@ -19,7 +19,8 @@
     "replay:golden": "bash scripts/replay-golden.sh",
     "replay:compacting": "bash scripts/replay-compacting.sh",
     "replay:compacting-complete": "bash scripts/replay-compacting-complete.sh",
-    "replay:negative": "bash scripts/replay-negative.sh"
+    "replay:negative": "bash scripts/replay-negative.sh",
+    "replay:installed": "bash scripts/replay-installed.sh"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

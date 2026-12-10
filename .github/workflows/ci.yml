@@ -33,6 +33,11 @@ jobs:
       # A changed prompt must miss at call 1. If a modified task still replays,
       # the decision key stopped discriminating and the gate is vacuous.
       - run: npm run replay:negative
+      # The tarball is the artifact a user gets: pack it, install it globally,
+      # and replay the golden through the installed command.
+      - run: npm pack
+      - run: npm install -g ./picode-0.1.0.tgz
+      - run: bash scripts/replay-installed.sh
       # The manual /compact command is driven end to end offline: a fixture log
       # rebuilt from the compacting golden's first frozen slice, replayed
       # against its recorded summaries. Asserts watermark, commit, and sidecar.
@@ -60,6 +65,10 @@ jobs:
       - run: bash scripts/replay-compacting-complete.sh
         shell: bash
       - run: bash scripts/replay-negative.sh
+        shell: bash
+      - run: npm pack
+      - run: npm install -g ./picode-0.1.0.tgz
+      - run: bash scripts/replay-installed.sh
         shell: bash
       - run: bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
         shell: bash
