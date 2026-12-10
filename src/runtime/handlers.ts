@@ -83,7 +83,7 @@ export class ContractHandler implements ToolHandler {
     if (existing) {
       return fail(
         intent.name,
-        `contract already sealed for this run (seal ${existing.seal}); a second contract_set would replace the acceptance target and is refused. Work against it:\n${renderContract(existing)}`,
+        `contract already sealed for this run (seal ${existing.seal ?? "unknown"}); a second contract_set would replace the acceptance target and is refused. Work against it:\n${renderContract(existing)}`,
         "E_CONTRACT",
       );
     }

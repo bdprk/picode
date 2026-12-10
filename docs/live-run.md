@@ -363,6 +363,12 @@ verification skill, with evidence under `verification/`.
   same flailing mode as attempts 11 and 13; more spend would not have produced
   a transcript worth keeping.
 
+Those repeated contract_set calls exposed a hole rather than being merely
+wasteful: every call re-sealed a fresh contract and re-ran the baseline, so a
+struggling model could replace the acceptance target mid-run. The handler now
+refuses a second seal inside one run, shows the contract that stands, and lets
+a new run seal again (`handlers.test.ts`).
+
 Fourteen attempts now, one of them stopped early. Two of the last five compacted
 normally; the gateway rotates backends, and a run can also flail for its whole
 budget. The shipped compacting golden is the replayable one: four swaps, then
