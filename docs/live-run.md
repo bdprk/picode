@@ -313,6 +313,14 @@ the recorded model, tools, commands, summaries, and reviewer answer instead.
 The same two journeys are driven through `dist/main.js` by the project
 verification skill, with evidence under `verification/`.
 
+The manual `/compact` command is also driven end to end offline: the skill
+rebuilds a log from the compacting golden's first frozen slice and replays its
+recorded summaries through the binary. The log is a fixture, the command path,
+summary lookup, checkpoint commit, and sidecar write are real. CI runs it. On
+Git Bash the argument arrives path-mangled (`D:/.../Git/compact`); the
+recognizer accepts that form, which is what makes the command usable in the
+shell most Windows users have.
+
 - 30K window, 27.2 KB + 18.5 KB specs, offload off: the second read needed
   17822 tokens against usable 15000. The emergency summariser returned nothing,
   so the loop refused to send the request. That refusal used to say only

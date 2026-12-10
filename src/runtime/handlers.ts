@@ -3,7 +3,13 @@
  * needs, so adding or removing a domain never touches the router.
  */
 
-import { contractForCurrentRun, latestContract, renderContract, validateContract, type AcceptanceContract } from "../core/acceptance.js";
+import {
+  contractForCurrentRun,
+  latestContract,
+  renderContract,
+  validateContract,
+  type AcceptanceContract,
+} from "../core/acceptance.js";
 import { auditContract, sealContract, type SealedContract } from "../core/acceptance-integrity.js";
 import {
   addSubtask,
