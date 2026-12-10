@@ -60,6 +60,9 @@ skill at `.cursor/skills/verify-picode/` (doctor, drive, evidence).
   handler, and the default set stays small (≤20, currently 13): a declared schema costs tokens
   on every turn whether or not the model uses it.
 - No code edit without a sealed acceptance contract.
+- One seal per run: a second `contract_set` is refused and shows the contract
+  that stands; only `contract_revise` (written reason, append-only criteria) may
+  change it. Criterion ids are unique.
 - Acceptance must be red first, green after the last edit.
 - Acceptance evidence from before the latest seal or from an earlier run in the
   same repository is stale: a fresh run proves the tree it actually has.
