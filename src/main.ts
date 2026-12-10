@@ -11,7 +11,8 @@
  */
 
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { buildRealModelSession, hasRealModel, resolveModel } from "./app/real-model.js";
 import { manualCompactReport, parseManualCompact } from "./app/command.js";
@@ -230,9 +231,19 @@ async function main(): Promise<void> {
 }
 
 // Only run when executed directly; importing this module (tests) must not start
-// a session or set an exit code.
-const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
-if (import.meta.url === entry) {
+// a session or set an exit code. Compare real paths: npm installs the Unix bin
+// as a symlink, so argv[1] is /usr/local/bin/picode while import.meta.url
+// points at dist/main.js. A raw string compare exits 0 silently there.
+function invokedDirectly(): boolean {
+  const script = process.argv[1];
+  if (!script) return false;
+  try {
+    return realpathSync(resolve(script)) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+if (invokedDirectly()) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
