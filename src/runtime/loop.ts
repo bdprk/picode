@@ -242,7 +242,7 @@ async function runAgentBody(options: RunOptions): Promise<RunOutcome> {
       await options.checkpoints.wip(`${decision.intent.name} at seq ${options.log.size}`, options.log.size);
     }
 
-    const swapped = await checkCompaction(options, meter, policy, budget);
+    const swapped = await checkCompaction(options, budget);
     if (swapped) compactions += 1;
   }
 
@@ -349,16 +349,11 @@ async function tryComplete(
   return true;
 }
 
-/** Automatic compaction: measured after each turn, no user action. */
+/** Automatic compaction: measured after every tool result, no user action. */
 async function checkCompaction(
   options: RunOptions,
-  meter: TokenMeter,
-  policy: CompactionPolicy,
   budget: ReturnType<typeof allocateBudget>,
 ): Promise<boolean> {
-  void meter;
-  void policy;
-
   const measure = async (): Promise<number> => {
     const context = await options.contextBuilder.build({
       events: options.log.all(),
