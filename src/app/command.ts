@@ -20,3 +20,24 @@ export function parseManualCompact(prompt: string): ManualCompact | null {
   const focus = match[1]?.trim();
   return focus ? { focus } : {};
 }
+
+export interface ManualCompactReport {
+  text: string;
+  /** True only when summarisation itself failed; an empty log is not an error. */
+  failed: boolean;
+}
+
+/** What the CLI prints for `/compact`, and whether it exits non-zero. */
+export function manualCompactReport(
+  result: { compacted: boolean; frozenUpTo: number | null },
+  emptyReason: string,
+): ManualCompactReport {
+  if (result.compacted) {
+    return { text: `compacted up to seq ${result.frozenUpTo}`, failed: false };
+  }
+  const reason = emptyReason.trim();
+  return {
+    text: `nothing to compact${reason ? ` (${reason})` : ""}`,
+    failed: reason.startsWith("every shard failed"),
+  };
+}

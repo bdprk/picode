@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { buildRealModelSession, hasRealModel, resolveModel } from "./app/real-model.js";
-import { parseManualCompact } from "./app/command.js";
+import { manualCompactReport, parseManualCompact } from "./app/command.js";
 
 const USAGE = `picode - autonomous coding agent for long tasks
 
@@ -182,13 +182,9 @@ async function main(): Promise<void> {
   const manual = parseManualCompact(args.prompt);
   if (manual) {
     const result = await session.compact(manual.focus);
-    if (result.compacted) {
-      console.log(`compacted up to seq ${result.frozenUpTo}`);
-    } else {
-      const reason = session.compactionEmptyReason();
-      console.log(`nothing to compact${reason ? ` (${reason})` : ""}`);
-      if (reason.startsWith("every shard failed")) process.exitCode = 1;
-    }
+    const report = manualCompactReport(result, session.compactionEmptyReason());
+    console.log(report.text);
+    if (report.failed) process.exitCode = 1;
     return;
   }
 
