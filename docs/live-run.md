@@ -171,6 +171,29 @@ Cache: 90.6% over 15 responses
 offloads: 2
 ```
 
+## Real-repository debugging run (the packaged CLI)
+
+Date: 2026-12-10. A disposable clone of this repository (91 files, 384 tests)
+was seeded with one regression: `compareCodeUnits` reversed, so the non-ASCII
+key-order test fails. The task was "find and fix the source bug without
+changing any test file; first call `contract_set`". Running the globally
+installed `picode` (the npm tarball) in cmd's companion Git Bash:
+
+```
+Status: complete
+Acceptance: 3/3 passed
+iterations: 21
+tool calls: 20 (8 offloaded)
+compactions: 0
+```
+
+The diff against the seed commit is exactly `src/core/replay-key.ts`, one line;
+no test file changed; the targeted test is 12/12 again. The agent spent most
+turns reading (repo map, handler, acceptance, replay key) and used
+`history_recover` on an offloaded observation. This is the product path a user
+takes, not a fixture: npm-installed binary, real TypeScript repo, real test
+suite, independent reviewer.
+
 ## Golden transcript: record once, replay offline (real provider)
 
 Date: 2026-12-09. Same rotation model and gateway as above.
