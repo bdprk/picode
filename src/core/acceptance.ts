@@ -43,12 +43,15 @@ export function validateContract(contract: AcceptanceContract): ContractValidati
   const criteria = Array.isArray(contract.criteria) ? contract.criteria : [];
   if (criteria.length === 0) errors.push("at least one acceptance criterion is required");
 
+  const seenIds = new Set<string>();
   for (const raw of criteria) {
     const criterion = (raw ?? {}) as { id?: unknown; check?: unknown; expect?: unknown };
     const id = typeof criterion.id === "string" ? criterion.id.trim() : "";
     const check = typeof criterion.check === "string" ? criterion.check.trim() : "";
     const expect = typeof criterion.expect === "string" ? criterion.expect.trim() : "";
     if (!id) errors.push("criterion id must not be empty");
+    else if (seenIds.has(id)) errors.push(`criterion id ${id} is duplicated; ids must be unique`);
+    else seenIds.add(id);
     if (!check) errors.push(`criterion ${id || "(unnamed)"} has no runnable check`);
     if (!expect) errors.push(`criterion ${id || "(unnamed)"} has no expected result`);
   }

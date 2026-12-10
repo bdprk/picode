@@ -35,6 +35,18 @@ test("a contract needs at least one runnable criterion", () => {
   assert.ok(noCheck.errors.some((error) => error.includes("no runnable check")));
 });
 
+test("criterion ids must be unique", () => {
+  const duplicate = validateContract({
+    ...valid,
+    criteria: [
+      { id: "c1", check: "npm test", expect: "exit code 0" },
+      { id: "c1", check: "node -e \"process.exit(0)\"", expect: "exit code 0" },
+    ],
+  });
+  assert.equal(duplicate.ok, false);
+  assert.ok(duplicate.errors.some((error) => error.includes("duplicated")));
+});
+
 test("rendered contract carries the requirement verbatim and every check", () => {
   const text = renderContract(valid);
   assert.ok(text.includes("fix the failing watermark test"));
