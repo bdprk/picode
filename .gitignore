@@ -12,3 +12,4 @@ upload-list.json
 *.tmp.ts
 
 realtask*/
+verification/

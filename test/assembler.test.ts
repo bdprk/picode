@@ -56,7 +56,8 @@ test("sandwich has checkpoint, ledger, sidecar pointer, and verbatim user words"
   assert.ok(middle.includes("summarized work up to seq 4"));
   assert.ok(middle.includes("[FACT LEDGER]"));
   assert.ok(middle.includes("modified files: src/a.ts"));
-  assert.ok(middle.includes("/tmp/history.jsonl"), "the model needs a concrete path to read back");
+  assert.ok(middle.includes("history.jsonl"), "the model needs a concrete sidecar name to recover from");
+  assert.ok(middle.includes("history_recover"), "the pointer names the tool that accepts it");
   assert.ok(middle.includes("[PINNED FILES]"));
   assert.ok(middle.includes("first user request"));
   assert.ok(middle.includes("second user request"));

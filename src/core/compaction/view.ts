@@ -219,8 +219,8 @@ export function assembleContext(input: AssembleInput): AssembledContext {
       "[FACT LEDGER]",
       input.ledgerText,
       "",
-      `[FULL HISTORY] ${prefix.sidecarPath}`,
-      "Read that path to recover detail the summary lost. Trust it over the summary when they disagree.",
+      `[FULL HISTORY] ${prefix.sidecarPath.replace(/^.*[\\/]/, "")} (history_recover accepts this name)`,
+      "Recover detail the summary lost with history_recover. Trust it over the summary when they disagree.",
       "",
     ];
     const compose = (summary: string, pins: readonly string[], verbatim: readonly string[]): string => {

@@ -60,6 +60,16 @@ test("sidecar writes a readable file per compaction", async () => {
   assert.equal((await readFile(path, "utf8")).trim(), '{"seq":1}');
 });
 
+test("the sidecar name is stable across timing noise so a replay sees the same pointer", async () => {
+  const dir = await tempDir("pi-side-stable-");
+  const store = new FileSidecarStore(join(dir, "history"));
+  const first = await store.write('{"seq":1,"ts":1,"runId":"a","type":"user_message","text":"x"}');
+  const second = await store.write('{"seq":2,"ts":999,"runId":"b","type":"user_message","text":"x"}');
+  assert.equal(first, second);
+  const different = await store.write('{"seq":1,"ts":1,"runId":"a","type":"user_message","text":"y"}');
+  assert.notEqual(first, different);
+});
+
 test("project map prefers AGENTS.md over README", async () => {
   const dir = await tempDir("pi-map-");
   await writeFile(join(dir, "README.md"), "readme", "utf8");

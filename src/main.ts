@@ -144,7 +144,9 @@ async function main(): Promise<void> {
   }
   const args = parseArgs(argv);
 
-  if (!hasRealModel()) {
+  // Replay answers every layer from a recording, so it needs no credentials at
+// all. Only a live run (or a real compaction) requires a provider.
+  if (!args.replayFrom && !hasRealModel()) {
     console.error(
       "No provider key found. Set PI_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or DEEPSEEK_API_KEY.\n" +
         "Without a key you can still run: npm run demo:pi",

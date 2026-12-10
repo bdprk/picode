@@ -1,12 +1,39 @@
 /** File-backed sidecar: the searchable artifact the model can read back. */
 
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
+import { stableStringify } from "../../core/replay-key.js";
 import type { SidecarStore } from "../../runtime/ports.js";
 
+const VOLATILE_EVENT_FIELDS = ["seq", "ts", "runId", "durationMs", "toolCallId"] as const;
+
+/**
+ * Name the file after the frozen events themselves, minus the fields that
+ * differ between a recording and its replay. A timestamped name would be new
+ * on every commit, and the pointer inside the checkpoint is part of the
+ * messages a replay has to match byte for byte.
+ */
+function sidecarName(content: string): string {
+  const normalized = content
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => {
+      try {
+        const shape = JSON.parse(line) as Record<string, unknown>;
+        for (const field of VOLATILE_EVENT_FIELDS) delete shape[field];
+        return stableStringify(shape);
+      } catch {
+        return line;
+      }
+    })
+    .join("\n");
+  const digest = createHash("sha256").update(normalized, "utf8").digest("hex").slice(0, 12);
+  return `history-${digest}.jsonl`;
+}
+
 export class FileSidecarStore implements SidecarStore {
-  private counter = 0;
   private readonly root: string;
 
   constructor(private readonly dir: string) {
@@ -15,9 +42,7 @@ export class FileSidecarStore implements SidecarStore {
 
   async write(content: string): Promise<string> {
     await mkdir(this.dir, { recursive: true });
-    this.counter += 1;
-    const name = `history-${Date.now()}-${this.counter}.jsonl`;
-    const path = join(this.dir, name);
+    const path = join(this.dir, sidecarName(content));
     await writeFile(path, `${content}\n`, "utf8");
     return path;
   }
