@@ -7,6 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { parseFrontmatter, type SkillMeta } from "../../core/skills.js";
+import { compareCodeUnits } from "../../core/replay-key.js";
 import type { SkillSource } from "../../runtime/ports.js";
 
 export class FileSkillSource implements SkillSource {
@@ -38,7 +39,7 @@ export class FileSkillSource implements SkillSource {
         continue;
       }
     }
-    return metas.sort((a, b) => a.name.localeCompare(b.name));
+    return metas.sort((a, b) => compareCodeUnits(a.name, b.name));
   }
 
   async body(meta: SkillMeta): Promise<string> {

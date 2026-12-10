@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { FakeModel } from "../src/adapters/fake/fake-model.js";
+import { stableStringify } from "../src/core/replay-key.js";
 import { FakeSummarizer } from "../src/adapters/fake/fake-summarizer.js";
 import {
   InMemoryMemoryStore,
@@ -352,4 +353,9 @@ test("keys ignore toolCallIds that embed the session run id", async () => {
   );
   const again = await replaying.review({ events: replayed as never, result: "done" }, signal);
   assert.deepEqual(again, first);
+});
+
+test("key order is by code unit, so replay keys do not depend on the host locale", () => {
+  assert.equal(stableStringify({ "ä": 1, z: 0 }), '{"z":0,"ä":1}');
+  assert.equal(stableStringify({ b: 2, a: 1 }), '{"a":1,"b":2}');
 });

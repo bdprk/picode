@@ -1,3 +1,5 @@
+import { compareCodeUnits } from "./replay-key.js";
+
 /**
  * Repo map: a concise index of a codebase, so the agent locates a symbol
  * instead of reading every file that mentions it.
@@ -132,7 +134,7 @@ function firstDocComment(lines: readonly string[]): string | undefined {
 
 /** Merge many file maps into one index. Deterministic ordering. */
 export function buildRepoMap(files: readonly FileMap[]): RepoMap {
-  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
+  const sorted = [...files].sort((a, b) => compareCodeUnits(a.path, b.path));
   const deps: Record<string, string[]> = {};
   const usedBy: Record<string, string[]> = {};
 

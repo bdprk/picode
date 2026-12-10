@@ -14,6 +14,7 @@
 import type { AcceptanceContract } from "./acceptance.js";
 import type { AgentEvent } from "./events.js";
 import { latestRunStartSeq } from "./events.js";
+import { compareCodeUnits } from "./replay-key.js";
 
 export type InitialExpectation = "red" | "na";
 
@@ -39,7 +40,7 @@ export function sealContract(input: {
 }): SealedContract {
   const base = {
     requirement: input.requirement,
-    criteria: [...input.criteria].sort((a, b) => a.id.localeCompare(b.id)),
+    criteria: [...input.criteria].sort((a, b) => compareCodeUnits(a.id, b.id)),
     assumptions: input.assumptions ?? [],
     outOfScope: input.outOfScope ?? [],
   };
@@ -76,7 +77,7 @@ export function digest(text: string): string {
 export function hashContract(contract: Pick<AcceptanceContract, "requirement" | "criteria">): string {
   const canonical = JSON.stringify({
     requirement: contract.requirement,
-    criteria: [...contract.criteria].sort((a, b) => a.id.localeCompare(b.id)),
+    criteria: [...contract.criteria].sort((a, b) => compareCodeUnits(a.id, b.id)),
   });
   return digest(canonical);
 }
