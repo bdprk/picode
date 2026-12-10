@@ -33,9 +33,10 @@ rebuilt from those, so compaction evicts cache instead of destroying memory.
    nothing and is refused. Evidence recorded before the latest seal — or in an
    earlier run in the same repository — is stale: a fresh run proves the tree
    it actually has, even when it believes the work is already done.
-3. **No prompts for safety.** Unknown tools, destructive commands, and paths
-   escaping the workspace are refused before execution. Tool subprocesses get a
-   minimal environment.
+3. **No prompts for safety.** Unknown tools are refused; destructive and
+   remote-push commands are pattern-refused before execution; the file tools
+   refuse paths escaping the workspace. Tool subprocesses get a minimal
+   environment. `bash` itself is not a sandbox — see the limitations.
 4. **Work is always recoverable.** A WIP commit after every tool batch; a green
    commit only when acceptance passes. Green is the rollback target, so a
    destructive command cannot destroy what is already proven.
@@ -411,6 +412,11 @@ count.
   and `file exists:`; unrecognised forms fall back to the exit code and say so.
 - Tamper detection is textual; a determined agent could restructure a test
   file. Red-first is the stronger defence.
+- **`bash` is not a sandbox.** The command policy blocks destructive and
+  remote-push *patterns*, and the file tools stay inside the workspace, but a
+  determined model can still read files outside it (for example `cat` on a home
+  directory) or move data through allowed network commands. Run the agent in a
+  container or a dedicated checkout when that boundary matters.
 - The repo map is regex-based, not tree-sitter; it misses dynamic imports and
   languages beyond the supported declaration forms. Symbol-aware editing shares
   that limit: it locates the supported header forms and matches braces by
