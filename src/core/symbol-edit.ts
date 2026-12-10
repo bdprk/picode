@@ -13,6 +13,8 @@
  *   const NAME = function ...
  *   exports.NAME = function ...
  *   [modifiers] NAME(...) {          (class or object-literal method)
+ *   [modifiers] NAME = (...) => ...  (class field arrow)
+ *   [modifiers] NAME = function ...  (class field function expression)
  *
  * This is a locator, not a parser: strings and comments are skipped while
  * matching braces, which is enough for the accepted header forms. Dynamic
@@ -36,6 +38,11 @@ export function locateSymbolBlock(source: string, symbol: string): SymbolBlock |
     // A method has a body; a call does not. Requiring `{` (and excluding `;`
     // between the parens and the body) keeps `multiply(3, 4);` out.
     `^[ \\t]*(?:(?:public|private|protected|static|async|readonly|override|get|set)\\s+)*[*]?\\s*${escaped}\\s*\\([^;{}]*\\)\\s*(?::\\s*[^;{]+)?\\{`,
+    // Class fields without a declaration keyword: `name = (...) =>` and
+    // `name = function ...`. Common in TypeScript; the `const` form above
+    // cannot match them because there is no `const` inside a class body.
+    `^[ \\t]*(?:(?:public|private|protected|static|readonly|override|declare)\\s+)*${escaped}\\s*=\\s*(?:async\\s+)?(?:\\([^;{}]*\\)|[A-Za-z_$][\\w$]*)\\s*(?::\\s*[^;{=]+)?=>`,
+    `^[ \\t]*(?:(?:public|private|protected|static|readonly|override|declare)\\s+)*${escaped}\\s*=\\s*(?:async\\s+)?function\\b`,
   ];
 
   const starts = new Set<number>();

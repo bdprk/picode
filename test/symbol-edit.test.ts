@@ -97,6 +97,33 @@ test("an object-literal method is located, a call line is not", () => {
   assert.equal(locateSymbolBlock("function run() {\n  multiply(3, 4);\n}\n", "multiply"), null);
 });
 
+test("locates class fields written as arrow and function expressions", () => {
+  const source = [
+    "class Calc {",
+    "  multiply = (a: number, b: number): number => {",
+    "    return a * b;",
+    "  };",
+    "",
+    "  greet = function (name: string) {",
+    '    return "hi " + name;',
+    "  };",
+    "}",
+  ].join("\n");
+  const arrow = locateSymbolBlock(source, "multiply");
+  assert.ok(arrow && arrow !== "ambiguous");
+  assert.equal(
+    source.slice(arrow.start, arrow.end),
+    ["  multiply = (a: number, b: number): number => {", "    return a * b;", "  };"].join("\n"),
+  );
+
+  const functionField = locateSymbolBlock(source, "greet");
+  assert.ok(functionField && functionField !== "ambiguous");
+  assert.equal(
+    source.slice(functionField.start, functionField.end),
+    ["  greet = function (name: string) {", '    return "hi " + name;', "  };"].join("\n"),
+  );
+});
+
 test("locates an arrow one-liner to its semicolon", () => {
   const source = "const double = (n) => n * 2;\nconst other = 3;\n";
   const block = locateSymbolBlock(source, "double");
