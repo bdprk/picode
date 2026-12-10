@@ -272,7 +272,8 @@ After that fix a nine-turn real transcript replayed to the same `complete`
 1/1 in the same nine turns, with zero provider calls and zero tool or shell
 execution. CI replays the shipped example on every push, on Linux and on
 Windows under Git Bash; a one-phrase change to the prompt fails it at call 1
-with `replay_miss`, so the gate is not vacuous.
+with `replay_miss`, and CI runs that negative check too, so the gate is not
+vacuous.
 To make a compacting transcript replayable, two runtime identities had to leave
 the assembled text: the sidecar file is named from a digest of the frozen
 events (volatile fields stripped), and the checkpoint prints that name rather

@@ -408,7 +408,8 @@ Seventeen attempts now, two stopped early. The gateway rotates backends, and a
 run can also flail for its whole budget; the compacting goldens are the two
 shapes that replay: the overflow refusal and the complete journey with review.
 
-Negative check: adding a phrase to the task prompt makes either golden fail at
-call 1 with `replay_miss` — verified for the example golden and for the
-compacting golden (16 recorded decisions), so both CI gates are sensitive
-rather than vacuous.
+Negative check: adding a phrase to the task prompt makes the golden fail at
+call 1 with `replay_miss` — verified for the example golden, the overflow
+golden (16 recorded decisions), and the complete golden (17). CI now runs the
+negative check on every push, on Linux and Windows: a modified prompt that
+still replayed would fail the build rather than quietly weaken the gate.

@@ -18,7 +18,8 @@
     "prepack": "npm run build",
     "replay:golden": "bash scripts/replay-golden.sh",
     "replay:compacting": "bash scripts/replay-compacting.sh",
-    "replay:compacting-complete": "bash scripts/replay-compacting-complete.sh"
+    "replay:compacting-complete": "bash scripts/replay-compacting-complete.sh",
+    "replay:negative": "bash scripts/replay-negative.sh"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

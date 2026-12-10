@@ -30,6 +30,9 @@ jobs:
       # reviewer verdict replays offline in 17 turns. This is the flagship
       # transcript: compaction, acceptance, and review in one recorded journey.
       - run: npm run replay:compacting-complete
+      # A changed prompt must miss at call 1. If a modified task still replays,
+      # the decision key stopped discriminating and the gate is vacuous.
+      - run: npm run replay:negative
       # The manual /compact command is driven end to end offline: a fixture log
       # rebuilt from the compacting golden's first frozen slice, replayed
       # against its recorded summaries. Asserts watermark, commit, and sidecar.
@@ -55,6 +58,8 @@ jobs:
       - run: bash scripts/replay-compacting.sh
         shell: bash
       - run: bash scripts/replay-compacting-complete.sh
+        shell: bash
+      - run: bash scripts/replay-negative.sh
         shell: bash
       - run: bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
         shell: bash
