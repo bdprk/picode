@@ -33,10 +33,11 @@ A missing `dist/` is the usual reason a helper fails before doing anything.
 bash .cursor/skills/verify-picode/scripts/doctor.sh
 ```
 
-Read-only. Checks: the build artifact answers `--version` with `picode 0.1.0`;
-the golden transcripts and their seed trees exist; whether a provider key /
-`~/.pi` provider config is present (informational — only real runs and
-`/compact` need it; replay never contacts a provider).
+Read-only. Checks: Node is at least 20 (the package engine); the build artifact
+answers `--version` with `picode 0.1.0`; the golden transcripts and their seed
+trees exist; whether a provider key / `~/.pi` provider config is present
+(informational — only real runs and `/compact` need it; replay never contacts a
+provider).
 
 ## Drive
 

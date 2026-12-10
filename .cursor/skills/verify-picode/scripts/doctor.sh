@@ -4,6 +4,13 @@ ROOT="$(cd "$(dirname "$0")/../../../.." && pwd -P)"
 APP="$ROOT/dist/main.js"
 
 echo "repo: $ROOT"
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+if [ "$NODE_MAJOR" -ge 20 ]; then
+  echo "ok   node: $(node --version) (package requires >=20)"
+else
+  echo "FAIL node $(node --version) is below the package's >=20 engine"
+  exit 1
+fi
 if [ ! -f "$APP" ]; then
   echo "FAIL build artifact missing: $APP (run npm run build)"
   exit 1
