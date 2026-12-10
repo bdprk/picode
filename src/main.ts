@@ -11,7 +11,7 @@
  */
 
 import { resolve } from "node:path";
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { buildRealModelSession, hasRealModel, resolveModel } from "./app/real-model.js";
@@ -54,6 +54,18 @@ interface Args {
   contextWindow?: number;
   offload: boolean;
   quiet: boolean;
+}
+
+/** The package's own version, so `--version` cannot drift from package.json. */
+export function packageVersion(): string {
+  try {
+    const parsed = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version?: unknown;
+    };
+    return typeof parsed.version === "string" ? parsed.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
 }
 
 export function parseArgs(argv: readonly string[]): Args {
@@ -143,7 +155,7 @@ async function main(): Promise<void> {
     return;
   }
   if (argv.includes("--version") || argv.includes("-v")) {
-    console.log("picode 0.1.0");
+    console.log(`picode ${packageVersion()}`);
     return;
   }
   const args = parseArgs(argv);
