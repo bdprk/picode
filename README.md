@@ -25,7 +25,9 @@ rebuilt from those, so compaction evicts cache instead of destroying memory.
 
 1. **No contract, no code change.** `contract_set` must validate before any
    `edit`/`write`. The contract is sealed; a quiet edit fails the audit until
-   `contract_revise` records a reason and re-seals.
+   `contract_revise` records a reason and re-seals. One seal per run: a second
+   `contract_set` would silently replace the acceptance target, so it is refused
+   and the sealed contract is shown back; a new run may seal again for its tree.
 2. **No proof, no completion.** The checks must fail first (red), then pass
    after the repair, on the *current* tree. A pass on untouched code proves
    nothing and is refused. Evidence recorded before the latest seal — or in an
@@ -72,7 +74,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 371 tests
+npm test                  # 373 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -330,7 +332,7 @@ count.
 
 ## Status
 
-- 371 tests pass; `tsc --noEmit` clean.
+- 373 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help`; the installed binary
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).

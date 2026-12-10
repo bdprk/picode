@@ -131,3 +131,35 @@ test("repo_map and test_plan report a missing source instead of crashing", async
   assert.equal(plan.ok, false);
   assert.ok(plan.output.includes("no repo map"));
 });
+
+test("a second contract_set in one run is refused and shows the sealed contract", async () => {
+  const log = new InMemoryRunLog();
+  const r = new ToolRouter({ log, runId: "t", clock: () => 1 }, [new ContractHandler(new ScriptedRunner())]);
+  const args = {
+    requirement: "fix the failing test",
+    criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }],
+  };
+  const first = await r.execute({ name: "contract_set", arguments: args }, signal);
+  assert.equal(first.ok, true, first.output);
+
+  const second = await r.execute(
+    { name: "contract_set", arguments: { requirement: "do something easier", criteria: [] } },
+    signal,
+  );
+  assert.equal(second.ok, false);
+  assert.equal(second.errorCode, "E_CONTRACT");
+  assert.ok(second.output.includes("contract already sealed for this run"));
+  assert.ok(second.output.includes("fix the failing test"), "the model sees the contract it must keep");
+});
+
+test("a new run in the same workspace may seal a contract of its own", async () => {
+  const log = new InMemoryRunLog();
+  const r = new ToolRouter({ log, runId: "t", clock: () => 1 }, [new ContractHandler(new ScriptedRunner())]);
+  const args = {
+    requirement: "fix the failing test",
+    criteria: [{ id: "c1", check: "npm test", expect: "exit 0" }],
+  };
+  assert.equal((await r.execute({ name: "contract_set", arguments: args }, signal)).ok, true);
+  await log.append({ type: "run_started", runId: "t", ts: 2, taskId: "t2" });
+  assert.equal((await r.execute({ name: "contract_set", arguments: args }, signal)).ok, true);
+});

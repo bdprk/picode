@@ -3,7 +3,7 @@
  * needs, so adding or removing a domain never touches the router.
  */
 
-import { latestContract, renderContract, validateContract, type AcceptanceContract } from "../core/acceptance.js";
+import { contractForCurrentRun, latestContract, renderContract, validateContract, type AcceptanceContract } from "../core/acceptance.js";
 import { auditContract, sealContract, type SealedContract } from "../core/acceptance-integrity.js";
 import {
   addSubtask,
@@ -76,6 +76,17 @@ export class ContractHandler implements ToolHandler {
   }
 
   private async record(intent: ToolIntent, ctx: HandlerContext): Promise<Observation> {
+    // One seal per run. A second contract_set would silently replace the
+    // acceptance target — exactly when a struggling model would want to. A new
+    // run may seal again for its own tree; within a run the contract stands.
+    const existing = contractForCurrentRun(ctx.events());
+    if (existing) {
+      return fail(
+        intent.name,
+        `contract already sealed for this run (seal ${existing.seal}); a second contract_set would replace the acceptance target and is refused. Work against it:\n${renderContract(existing)}`,
+        "E_CONTRACT",
+      );
+    }
     const rawCriteria = Array.isArray(intent.arguments["criteria"])
       ? (intent.arguments["criteria"] as Array<Record<string, unknown>>)
       : [];

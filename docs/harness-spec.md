@@ -23,6 +23,7 @@ If a row has no test, it is a wish, not a guarantee.
 | Invariant | Enforced by | Test |
 |---|---|---|
 | Paths are resolved inside the workspace; escapes are refused | `adapters/fs/tools.ts` `resolveInside` | `workspace-tools-errors.test.ts` |
+| A run cannot replace its sealed contract mid-run; a second `contract_set` is refused and shows the existing seal | `core/acceptance.ts` `contractForCurrentRun`, `runtime/handlers.ts` | `handlers.test.ts` |
 | Destructive/remote commands are refused before execution; the tool allowlist is closed | `core/safety.ts`, `adapters/process/command-runner.ts` | `safety.test.ts` |
 | Tool output above the threshold goes to the sidecar; only head+tail+pointer stay inline | `core/output-offload.ts`, `runtime/handlers.ts` | `offload.test.ts` |
 | Offloaded and compacted history is readable again by exact bytes | `HistoryHandler`, sidecar containment | `handlers.test.ts`, `offload.test.ts` |

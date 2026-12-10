@@ -5,6 +5,7 @@
  */
 
 import type { AgentEvent } from "./events.js";
+import { latestRunStartSeq } from "./events.js";
 
 export interface AcceptanceCriterion {
   id: string;
@@ -99,4 +100,24 @@ export function latestSealSeq(events: readonly AgentEvent[]): number {
     }
   }
   return seq;
+}
+
+/**
+ * The contract sealed during the current run, if any. A new run may seal a
+ * fresh contract for its own tree; a run that already sealed one must not
+ * replace it, or a failing model can move the goalposts mid-run.
+ */
+export function contractForCurrentRun(
+  events: readonly AgentEvent[],
+): (AcceptanceContract & { seal: string }) | null {
+  const start = latestRunStartSeq(events);
+  let latest: (AcceptanceContract & { seal: string }) | null = null;
+  for (const event of events) {
+    if (event.type === "contract_recorded" && event.seq > start) {
+      // contract_recorded carries the sealed shape; the log type keeps it
+      // opaque so older recordings stay readable.
+      latest = event.contract as AcceptanceContract & { seal: string };
+    }
+  }
+  return latest;
 }
