@@ -16,7 +16,8 @@
     "verify": "npm run typecheck && npm test && npm run demo:pi",
     "agent": "tsx src/main.ts",
     "prepack": "npm run build",
-    "replay:golden": "bash scripts/replay-golden.sh"
+    "replay:golden": "bash scripts/replay-golden.sh",
+    "replay:compacting": "bash scripts/replay-compacting.sh"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

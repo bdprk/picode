@@ -48,11 +48,18 @@ prompt construction and the evaluator comparable across harness changes.
   tools with handler events, commands, review verdicts): the same complete
   1/1 in the same nine turns, zero provider calls, zero tool or shell
   execution. The reviewer and summarizer keys must strip `toolCallId`; it
-  embeds the session id. CI replays the shipped nine-turn golden on every push;
-  a compacting transcript is still to be captured.
+  embeds the session id. CI replays it on every push; one added word fails it
+  at call 1 with `replay_miss`.
+- A compacting transcript replays too: four committed swaps, then the recorded
+  `context_budget` refusal, with the same sidecar file names. Two identities
+  had to leave the message text for that to work — the sidecar name is a
+  digest of the frozen events (volatile fields stripped), and the checkpoint
+  prints the basename instead of an absolute timestamped path. CI runs this
+  golden after the example one.
 - A golden breaks when the prompt, tool schemas, or assembly changes. That
   failure is the regression signal; re-record with `--record` and commit the
-  three files.
+  family (`<file>{,.tools,.commands,.summaries,.reviews}`; layers that did not
+  run, like a review in a failed run, have no file).
 - A replay must mirror the non-model switches of the recording (`--context-window`, `--no-offload`): those change the assembled context, and a mismatch is a legitimate miss. Observed while building this: a replay without the mirrored window/offload missed at call #3, and before the reviewer layer was recorded it missed at the first review (call #23).
 - Goldens are in the repository (about 15 KB per small run). Keep them small and
   targeted; do not record hour-long runs for CI.

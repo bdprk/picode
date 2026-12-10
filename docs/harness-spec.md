@@ -65,7 +65,9 @@ If a row has no test, it is a wish, not a guarantee.
 | Malformed or silent verdicts refuse; an unreachable reviewer terminates the run | `core/review-prompt.ts`, `adapters/pi/reviewer.ts`, `runtime/loop.ts` | `review.test.ts`, `review-unavailable.test.ts` |
 | Unambiguous prose verdicts are honoured, negation wins | `core/review-prompt.ts` | `review.test.ts` |
 | Only `pi-ai` is used; no vendor loop, compaction, or session store | `adapters/pi/*` | `layering.test.ts`, `pi-golden.test.ts` |
-| Real decisions, tool observations (with handler events), command results, and summariser outputs record and replay deterministically; a miss is an error at every layer | `adapters/replay/*` | `replay.test.ts` |
+| Real decisions, tool observations (with handler events), command results, summariser outputs, and reviewer verdicts record and replay deterministically; a miss is an error at every layer | `adapters/replay/*` | `replay.test.ts` |
+| A compacting transcript replays offline with identical sidecar names; the checkpoint prints the name, not an absolute timestamped path | `adapters/fs/sidecar-store.ts`, `core/compaction/view.ts` | `adapters.test.ts`, `scripts/replay-compacting.sh` |
+| Replay needs no provider credentials and no provider config | `src/main.ts` replay gate | proven with an empty `HOME` and no keys (docs/live-run.md) |
 | Layers only import inward; core has no node builtins | directory layout | `layering.test.ts` |
 | CLI options are strict: unknown flags, bad values, and `--record`+`--replay` are usage errors | `src/main.ts` `parseArgs` | `main-args.test.ts` |
 

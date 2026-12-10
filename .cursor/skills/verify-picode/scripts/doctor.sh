@@ -1,0 +1,47 @@
+#!/bin/bash
+set -eu
+ROOT="$(cd "$(dirname "$0")/../../../.." && pwd -P)"
+APP="$ROOT/dist/main.js"
+
+echo "repo: $ROOT"
+if [ ! -f "$APP" ]; then
+  echo "FAIL build artifact missing: $APP (run npm run build)"
+  exit 1
+fi
+VERSION="$(node "$APP" --version 2>&1 || true)"
+if [ "$VERSION" != "picode 0.1.0" ]; then
+  echo "FAIL unexpected version: $VERSION"
+  exit 1
+fi
+echo "ok   build artifact: $VERSION"
+
+for golden in docs/goldens/example-multiply.jsonl; do
+  if [ -f "$ROOT/$golden" ]; then
+    echo "ok   golden: $golden"
+  else
+    echo "FAIL golden missing: $ROOT/$golden"
+    exit 1
+  fi
+done
+for seed in docs/goldens/seed/math.cjs docs/goldens/seed/math.test.cjs; do
+  if [ -f "$ROOT/$seed" ]; then
+    echo "ok   seed: $seed"
+  else
+    echo "FAIL seed missing: $ROOT/$seed"
+    exit 1
+  fi
+done
+for optional in docs/goldens/compacting.jsonl docs/goldens/seed/compacting/docs/spec1.md; do
+  if [ -f "$ROOT/$optional" ]; then
+    echo "ok   compacting asset: $optional"
+  else
+    echo "note compacting asset missing: $optional (the compaction journey cannot be driven here)"
+  fi
+done
+
+if [ -n "${PI_API_KEY:-}" ] || [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${OPENAI_API_KEY:-}" ] || [ -n "${DEEPSEEK_API_KEY:-}" ]; then
+  echo "ok   provider key present (real runs and /compact available)"
+else
+  echo "note no provider key in the environment; replay works offline, real runs and /compact do not"
+fi
+echo "doctor: this instance is worth driving"

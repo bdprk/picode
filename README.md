@@ -72,7 +72,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 ```bash
 npm install
 npm run build             # produces dist/main.js
-npm test                  # 366 tests
+npm test                  # 368 tests
 npm run typecheck         # tsc --noEmit
 npm run demo              # auto compaction mid-run, real files, red->green
 npm run demo:long-task    # contract -> ledger -> red -> repair -> green -> handoff
@@ -83,6 +83,7 @@ npx tsx src/eval/run.ts --real   # same tasks against a real provider
 npm run cli               # <text> | /compact | /status | /eval | /handoff | /rollback | /quit
 npm run verify            # typecheck + tests + the pi-adapter demo
 npm run replay:golden     # replay the shipped five-layer golden: no provider, no tools, no shell
+npm run replay:compacting # replay four committed swaps + the recorded overflow refusal
 npm run agent -- "<task>" [--cwd dir] [--max-tool-calls N] [--timeout-ms N]
 
 # or install the CLI and use it directly:
@@ -267,8 +268,13 @@ After that fix a nine-turn real transcript replayed to the same `complete`
 1/1 in the same nine turns, with zero provider calls and zero tool or shell
 execution. CI replays the shipped example on every push; a one-phrase change
 to the prompt fails it at call 1 with `replay_miss`, so the gate is not vacuous.
-A compacting transcript
-remains the one case still to capture.
+To make a compacting transcript replayable, two runtime identities had to leave
+the assembled text: the sidecar file is named from a digest of the frozen
+events (volatile fields stripped), and the checkpoint prints that name rather
+than an absolute timestamped path. The shipped `docs/goldens/compacting.jsonl`
+replays four committed swaps offline and then the recorded `context_budget`
+refusal (18K window, two 20KB+ reads); CI asserts the exit code, the swap
+count, and the absence of `replay_miss`.
 
 ## Repository map
 
@@ -323,7 +329,7 @@ count.
 
 ## Status
 
-- 366 tests pass; `tsc --noEmit` clean.
+- 368 tests pass; `tsc --noEmit` clean.
 - The package is installable: `npm pack` produces an 88 KB tarball, and a
   global install answers `picode --version` / `--help`; the installed binary
   itself completed a real task (2/2 acceptance, 91.2% cache, 23 turns).
@@ -368,17 +374,20 @@ count.
   scanning, not by parsing.
 - The real-provider baseline is six tasks on one fast model, one run each.
   Numbers move between runs, so it is a regression yardstick, not a benchmark.
-- A complete real-provider transcript that commits a compaction and carries
-  reviewer verdicts has not been captured yet; forced small windows make the
-  fast model flail. The six attempts and the gap are in docs/live-run.md.
+- No single transcript combines a *complete* compacting run with reviewer
+  verdicts. The shipped compacting golden replays four committed swaps and then
+  the recorded `context_budget` refusal; one live run did complete with three
+  compactions, but its recording predates the deterministic sidecar names and
+  cannot replay. The reviewer layer is covered by the example golden and its
+  own tests; the attempts are in docs/live-run.md.
 - Automatic rollback is conservative: it restores the last green checkpoint at
   most once per run, after repeated acceptance failures.
 
 ## Next steps
 
-1. Capture real-provider request/response transcripts as goldens and replay
-   them through the adapter in CI; keep the six-task baseline as a meanwhile
-   yardstick.
+1. Capture one five-layer transcript that compacts *and* completes with a
+   reviewer verdict, now that sidecar names are deterministic; keep the two
+   shipped goldens as the regression gate meanwhile.
 2. A tree-sitter extractor for accurate multi-language indexing: symbol-aware
    editing is regex/brace based today, which is exact for the supported forms
    and blind beyond them.

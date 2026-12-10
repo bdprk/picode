@@ -22,3 +22,7 @@ jobs:
       # and no shell. A replay_miss means the prompt, tools or assembly changed:
       # re-record and commit docs/goldens/example-multiply.jsonl{,.tools,.commands,.reviews}
       - run: npm run replay:golden
+      # The compacting golden replays four committed swaps offline and then the
+      # recorded context_budget refusal. Its script asserts the refusal, the
+      # swap count, and the absence of replay_miss.
+      - run: npm run replay:compacting

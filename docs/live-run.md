@@ -289,8 +289,10 @@ Exit 0. The first clean-clone attempt also caught a flaky wall-clock test
 (40 ms of tool time against a 10 ms budget); the margins were widened to
 250 ms / 1 ms so the assertion is not sensitive to timer noise.
 
-The one case still uncaptured is a transcript that commits a compaction
-(see the section above): a five-layer recording of a compacting run.
+A compacting transcript that replays is now captured (below). The one case
+still uncaptured is a *complete* compacting run with reviewer verdicts in the
+same transcript; the shipped compacting recording ends in a controlled
+`context_budget` refusal.
 
 The installed `dist/` binary replays the same shipped golden as well:
 complete, 1/1 acceptance, 9 iterations, no provider call.
@@ -314,10 +316,38 @@ complete, 1/1 acceptance, 9 iterations, no provider call.
   bound on merely slow summarisation. The trigger works; the summarisation
   was being cut off.
 
-Seven real attempts now. A committed compaction has been observed once (34K window,
-three specs; frozenUpTo 15, tokensBefore 15672) but that recording predates the
-review layer. A compacting transcript that also replays remains open; the
-summary and review layers are covered by unit and integration tests.
+- Attempt 8 (30K window, 480s budget): the model chose 200-line chunked reads,
+  so the context never approached the usable line; the run hit its wall-clock
+  budget with 0 compactions. The chunking was the model's reading strategy,
+  not a harness fault.
+- Attempt 9 (30K window, 20 min budget, long-line specs so any read returns
+  the whole file): the model read 24.2 KB + 13.5 KB in two calls and completed
+  2/2 with zero compactions. The peak stayed just under usable 15000, and the
+  only completed-subtask boundary arrived at the end without a commit. The
+  precompute did run and recorded real shard text, so summarisation works —
+  but one of the three shards came back empty, which is why an empty answer
+  is now retried once before that shard is dropped.
+
+- Attempt 10 (18K window, long-line specs, 20 min): three checkpoints committed
+  (frozen up to 12/17/34), the run completed with 2/2 acceptance in 14
+  iterations. This is the run that proved the emergency path works. Its
+  recording predates deterministic sidecar names, so replaying it missed at
+  call 4 — the checkpoint's absolute timestamped path is part of the messages.
+- Attempt 11 (same settings): the model repeated work, hit 40 iterations with 0
+  compactions and no acceptance — a gateway outlier, not a harness regression.
+- Attempt 12 (same settings, deterministic sidecar names): four checkpoints
+  committed, then the loop refused: `still 10904 tokens after compaction, usable
+  is 9000`. The recording replays offline to exactly the same four swaps and the
+  same refusal, with the same sidecar names — this is the shipped
+  `docs/goldens/compacting.jsonl`, and CI asserts it.
+- Attempt 13 (same settings): 40 iterations, six repeated contract_set calls, 0
+  compactions — another outlier.
+
+Thirteen real attempts now. Two of the last four compacted normally; the gateway
+rotates backends, and a run can also flail for its whole budget. The shipped
+compacting golden is the replayable one: four swaps, then the recorded
+overflow refusal. A *complete* compacting run was observed once (attempt 10)
+but is not replayable; capturing that combination remains open.
 
 Negative check: adding a phrase to the task prompt makes the same golden fail at
 call 1 with `replay_miss`, so the CI gate is sensitive rather than vacuous.

@@ -1,0 +1,1 @@
+先各用一次 read 完整读取 docs/spec1.md（约22KB）和 docs/spec2.md（约16KB），不要分段；然后修复 src/math.cjs 里的 multiply，让 node --test test/math.test.cjs 通过。第一步必须先调用 contract_set 记录验收契约。
