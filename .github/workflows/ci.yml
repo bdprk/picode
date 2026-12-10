@@ -26,3 +26,7 @@ jobs:
       # recorded context_budget refusal. Its script asserts the refusal, the
       # swap count, and the absence of replay_miss.
       - run: npm run replay:compacting
+      # The manual /compact command is driven end to end offline: a fixture log
+      # rebuilt from the compacting golden's first frozen slice, replayed
+      # against its recorded summaries. Asserts watermark, commit, and sidecar.
+      - run: bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
