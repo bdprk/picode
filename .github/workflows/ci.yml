@@ -30,3 +30,25 @@ jobs:
       # rebuilt from the compacting golden's first frozen slice, replayed
       # against its recorded summaries. Asserts watermark, commit, and sidecar.
       - run: bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
+
+  # The user's platform is Windows and its shell mangling, CRLF handling, and
+  # path separators are code paths the Linux job never touches. Replays and the
+  # manual drive run under Git Bash, which is what Windows users actually have.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: bash scripts/replay-golden.sh
+        shell: bash
+      - run: bash scripts/replay-compacting.sh
+        shell: bash
+      - run: bash .cursor/skills/verify-picode/scripts/drive-manual-compact.sh
+        shell: bash
