@@ -1,8 +1,10 @@
 {
   "name": "picode",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "description": "Autonomous coding-agent harness for long tasks: recoverable compaction, acceptance integrity, worktree checkpoints",
   "license": "MIT",
   "repository": {
@@ -30,6 +32,7 @@
     "verify": "npm run typecheck && npm test && npm run demo:pi",
     "agent": "tsx src/main.ts",
     "prepack": "npm run build",
+    "prepublishOnly": "npm run typecheck && npm test",
     "replay:golden": "bash scripts/replay-golden.sh",
     "replay:compacting": "bash scripts/replay-compacting.sh",
     "replay:compacting-complete": "bash scripts/replay-compacting-complete.sh",

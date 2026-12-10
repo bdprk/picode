@@ -99,6 +99,16 @@ picode "<task>" --replay goldens/run.jsonl       # replay offline; a miss is an 
 picode "/compact [focus]" --cwd <repo>           # fold the repo log into a checkpoint now and exit
 ```
 
+Publishing (maintainer): the npm name `picode` is unclaimed and the package is
+publish-ready. `npm login` once, then:
+
+```bash
+npm publish   # prepublishOnly runs typecheck + tests; prepack builds dist
+```
+
+After that any machine can `npm install -g picode` and run `picode`, exactly
+like a normal npm CLI.
+
 A failed run still prints the handoff: a budget timeout or an infrastructure
 fault leaves a report with the reason and the facts collected so far, not a
 bare error line.
