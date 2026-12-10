@@ -53,6 +53,50 @@ test("locates a CommonJS export assignment and its terminating semicolon", () =>
   assert.equal(add.start > block.start, true, "the second symbol starts after the first");
 });
 
+test("locates a typed class method among its siblings", () => {
+  const source = [
+    "class Calculator {",
+    "  public multiply(a: number, b: number): number {",
+    "    return a * b;",
+    "  }",
+    "",
+    "  async save(path: string): Promise<void> {",
+    "    await write(path);",
+    "  }",
+    "}",
+  ].join("\n");
+  const block = locateSymbolBlock(source, "multiply");
+  assert.ok(block && block !== "ambiguous");
+  assert.equal(
+    source.slice(block.start, block.end),
+    [
+      "  public multiply(a: number, b: number): number {",
+      "    return a * b;",
+      "  }",
+    ].join("\n"),
+  );
+  assert.ok(locateSymbolBlock(source, "save"));
+});
+
+test("an object-literal method is located, a call line is not", () => {
+  const literal = [
+    "const lib = {",
+    "  multiply(a, b) {",
+    "    return a * b;",
+    "  },",
+    "  add(a, b) { return a + b; },",
+    "};",
+  ].join("\n");
+  const block = locateSymbolBlock(literal, "multiply");
+  assert.ok(block && block !== "ambiguous");
+  assert.equal(
+    literal.slice(block.start, block.end),
+    ["  multiply(a, b) {", "    return a * b;", "  },"].join("\n"),
+  );
+
+  assert.equal(locateSymbolBlock("function run() {\n  multiply(3, 4);\n}\n", "multiply"), null);
+});
+
 test("locates an arrow one-liner to its semicolon", () => {
   const source = "const double = (n) => n * 2;\nconst other = 3;\n";
   const block = locateSymbolBlock(source, "double");

@@ -12,6 +12,7 @@
  *   const NAME = (...) => ...
  *   const NAME = function ...
  *   exports.NAME = function ...
+ *   [modifiers] NAME(...) {          (class or object-literal method)
  *
  * This is a locator, not a parser: strings and comments are skipped while
  * matching braces, which is enough for the accepted header forms. Dynamic
@@ -32,6 +33,9 @@ export function locateSymbolBlock(source: string, symbol: string): SymbolBlock |
     `^(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+${escaped}\\b`,
     `^(?:export\\s+)?(?:const|let|var)\\s+${escaped}\\s*=`,
     `^(?:module\\.)?exports\\.${escaped}\\s*=`,
+    // A method has a body; a call does not. Requiring `{` (and excluding `;`
+    // between the parens and the body) keeps `multiply(3, 4);` out.
+    `^[ \\t]*(?:(?:public|private|protected|static|async|readonly|override|get|set)\\s+)*[*]?\\s*${escaped}\\s*\\([^;{}]*\\)\\s*(?::\\s*[^;{]+)?\\{`,
   ];
 
   const starts = new Set<number>();
