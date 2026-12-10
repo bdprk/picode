@@ -369,7 +369,14 @@ struggling model could replace the acceptance target mid-run. The handler now
 refuses a second seal inside one run, shows the contract that stands, and lets
 a new run seal again (`handlers.test.ts`).
 
-Fourteen attempts now, one of them stopped early. Two of the last five compacted
+- Attempt 15 (20K window, one-seal guard active): the guard did its job — one
+  contract_recorded, no re-seal loop. The model then re-read `docs/spec1.md`
+  after every swap; eight checkpoints in about 19 tool calls with no
+  convergence, so the recording was stopped. The window was too small for a
+  task that demands two full reads: each fold drops text the model insists on
+  re-reading.
+
+Fifteen attempts now, two stopped early. Two of the last five compacted
 normally; the gateway rotates backends, and a run can also flail for its whole
 budget. The shipped compacting golden is the replayable one: four swaps, then
 the recorded overflow refusal. A *complete* compacting run was observed once
