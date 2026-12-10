@@ -74,6 +74,9 @@ export function parseArgs(argv: readonly string[]): Args {
     if (raw === undefined || !Number.isFinite(value)) {
       throw new Error(`usage: ${label} needs a number, got ${raw === undefined ? "nothing" : JSON.stringify(raw)}`);
     }
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`usage: ${label} needs a positive whole number, got ${JSON.stringify(raw)}`);
+    }
     return value;
   };
 

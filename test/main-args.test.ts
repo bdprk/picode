@@ -34,6 +34,13 @@ test("a numeric option without a number is refused", () => {
   assert.throws(() => parseArgs(["do it", "--timeout-ms", "--quiet"]), /--timeout-ms needs a number/);
 });
 
+test("numeric options must be positive whole numbers", () => {
+  assert.throws(() => parseArgs(["do it", "--timeout-ms", "-5"]), /positive whole number/);
+  assert.throws(() => parseArgs(["do it", "--max-iterations", "1.5"]), /positive whole number/);
+  assert.throws(() => parseArgs(["do it", "--context-window", "0"]), /positive whole number/);
+  assert.throws(() => parseArgs(["do it", "--max-tool-calls", "-1"]), /positive whole number/);
+});
+
 test("the documented options still parse", () => {
   const args = parseArgs([
     "do it",
