@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { stableStringify } from "../../core/replay-key.js";
 import type { SidecarStore } from "../../runtime/ports.js";
@@ -50,9 +50,11 @@ export class FileSidecarStore implements SidecarStore {
   async read(path: string): Promise<string> {
     // Only files this store wrote may be read back. `history_recover` takes a
     // path from the model, so without this check it would be an arbitrary file
-    // read primitive.
+    // read primitive. `startsWith("..")` alone would also refuse a legitimate
+    // in-root name like `..notes.txt`; compare whole path segments instead.
     const absolute = isAbsolute(path) ? resolve(path) : resolve(this.root, path);
-    if (relative(this.root, absolute).startsWith("..")) {
+    const rel = relative(this.root, absolute);
+    if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       throw new Error("sidecar read refused: path is outside the history directory");
     }
     return readFile(absolute, "utf8");

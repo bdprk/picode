@@ -159,6 +159,10 @@ test("sidecar read refuses paths outside its own directory", async () => {
   // inside-the-root branch on Linux, testing the wrong thing.
   await assert.rejects(() => store.read(join(dir, "..", "escape.txt")), /outside the history directory/);
   await assert.rejects(() => store.read("../escape.txt"), /outside the history directory/);
+
+  // A name that merely starts with two dots is inside the directory.
+  await writeFile(join(dir, "history", "..notes.txt"), "odd name", "utf8");
+  assert.equal((await store.read("..notes.txt")).trim(), "odd name");
 });
 
 test("read supports a line range so large files stay affordable", async () => {
