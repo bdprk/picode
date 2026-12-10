@@ -99,6 +99,17 @@ picode "<task>" --replay goldens/run.jsonl       # replay offline; a miss is an 
 picode "/compact [focus]" --cwd <repo>           # fold the repo log into a checkpoint now and exit
 ```
 
+Windows (cmd), same product:
+
+```bat
+npm install -g .\picode-0.1.0.tgz
+picode "fix the failing test" --cwd D:\path\to\repo --timeout-ms 600000
+picode "/compact" --cwd D:\path\to\repo
+```
+
+`/compact` also works in Git Bash, where MSYS rewrites the leading `/` into a
+drive path before Node starts; the CLI recognises that form.
+
 Publishing (maintainer): the npm name `picode` is unclaimed and the package is
 publish-ready. `npm login` once, then:
 
