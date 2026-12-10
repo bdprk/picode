@@ -154,7 +154,10 @@ test("sidecar read refuses paths outside its own directory", async () => {
   const written = await store.write("inside");
 
   assert.equal((await store.read(written)).trim(), "inside");
-  await assert.rejects(() => store.read("C:/Windows/win.ini"), /outside the history directory/);
+  // Build the absolute escape from this machine's own root: a literal
+  // "C:/Windows/..." is only absolute on Windows and would take the
+  // inside-the-root branch on Linux, testing the wrong thing.
+  await assert.rejects(() => store.read(join(dir, "..", "escape.txt")), /outside the history directory/);
   await assert.rejects(() => store.read("../escape.txt"), /outside the history directory/);
 });
 
